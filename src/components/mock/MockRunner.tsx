@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { grade, isAnswered } from '../../domain/grading';
 import type { MockResult } from '../../domain/progress';
 import type { ExamContext, Question, QuestionMeta, Response, SelfCheck } from '../../domain/question';
+import { mockPassed, scoreParts, timeReport, type MockPart } from '../../domain/mock-scoring';
 import { createRng, drawFromBlueprint, type BlueprintRow } from '../../domain/sampling';
 import { t } from '../../i18n';
 import { progress } from '../../stores/progress';
@@ -26,6 +27,8 @@ export interface MockConfig {
   passingRate: number;
   questions?: string[];
   blueprint?: BlueprintRow[];
+  /** 足切り: parts that each need a minimum share of their points. */
+  parts?: MockPart[];
 }
 
 interface Props {
@@ -71,15 +74,20 @@ function score(
   startedAt: number,
   finishedAt: number,
   runId: string,
+  timeSec: Record<string, number>,
 ): MockResult {
   let total = 0;
   let max = 0;
   const byTopic: MockResult['byTopic'] = {};
+  // Filled in below, then used for the 足切り parts.
+  let parts: ReturnType<typeof scoreParts> = [];
   const outcomes: MockResult['outcomes'] = {};
+  const earnedById: Record<string, number> = {};
   for (const question of questions) {
     const r = responses[question.id];
     const g = r && isAnswered(r) ? grade(question, r) : null;
     const earned = g?.score ?? 0;
+    earnedById[question.id] = earned;
     total += earned;
     max += question.points;
     outcomes[question.id] = (g && outcomeOf(g)) ?? 'unanswered';
@@ -89,6 +97,7 @@ function score(
       row.max += question.points;
     }
   }
+  parts = scoreParts(config.parts ?? [], questions, earnedById);
   return {
     id: runId,
     exam: exam.id,
@@ -100,9 +109,11 @@ function score(
     score: total,
     maxScore: max,
     passingRate: config.passingRate,
-    passed: max > 0 && total / max >= config.passingRate,
+    passed: mockPassed(total, max, config.passingRate, parts),
     byTopic,
     outcomes,
+    ...(parts.length ? { parts } : {}),
+    timeSec: Object.fromEntries(Object.entries(timeSec).map(([id, sec]) => [id, Math.round(sec * 10) / 10])),
   };
 }
 
@@ -131,6 +142,14 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
   const [paletteOpen, setPaletteOpen] = useState(true);
   const [runId, setRunId] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
+  // Seconds spent on each question: the clock runs for the question on screen.
+  const spent = useRef<Record<string, number>>({});
+  const onScreen = useRef<{ id: string; at: number } | null>(null);
+  const flushTime = () => {
+    const cur = onScreen.current;
+    if (cur) spent.current[cur.id] = (spent.current[cur.id] ?? 0) + (Date.now() - cur.at) / 1000;
+    onScreen.current = null;
+  };
   const top = useRef<HTMLDivElement>(null);
 
   const deadline = startedAt + config.durationMin * 60_000;
@@ -138,7 +157,9 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
 
   const result = useMemo(
     () =>
-      phase === 'result' ? score(exam, config, questions, responses, startedAt, finishedAt, runId) : null,
+      phase === 'result'
+        ? score(exam, config, questions, responses, startedAt, finishedAt, runId, spent.current)
+        : null,
     [phase, exam, config, questions, responses, startedAt, finishedAt, runId],
   );
 
@@ -167,6 +188,13 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
     top.current?.scrollIntoView({ block: 'start' });
   }, [index, phase]);
 
+  useEffect(() => {
+    if (phase !== 'running') return;
+    flushTime();
+    const q = questions[index];
+    if (q) onScreen.current = { id: q.id, at: Date.now() };
+  }, [phase, index, questions]);
+
   const start = () => {
     if (data.status !== 'ready') return;
     const picked = pickQuestions(config, data.value, Object.keys(exam.sections));
@@ -177,6 +205,8 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
         setQuestions(loaded);
         setResponses(Object.fromEntries(loaded.map((x) => [x.id, emptyResponse(x)])));
         setFlags(new Set());
+        spent.current = {};
+        onScreen.current = null;
         setIndex(0);
         // The clock starts once every question is on the page, not while they download.
         const t0 = Date.now();
@@ -220,6 +250,7 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
 
   function finish() {
     dialog.current?.close();
+    flushTime();
     const t1 = Date.now();
     setFinishedAt(t1);
     for (const question of questions) {
@@ -309,6 +340,48 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
             {result.passed ? t.mock.pass : t.mock.fail}
           </span>
         </section>
+
+        {result.parts && result.parts.length > 0 && (
+          <section>
+            <h2 className="section-title">{t.mock.parts}</h2>
+            {!result.passed && result.score / result.maxScore >= result.passingRate && (
+              <p className={s.cutNote}>{t.mock.cutFailed}</p>
+            )}
+            <table className={s.topicTable}>
+              <thead>
+                <tr>
+                  <th scope="col">{t.mock.part}</th>
+                  <th scope="col">得点</th>
+                  <th scope="col">{t.mock.partMin}</th>
+                  <th scope="col">{t.mock.partResult}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.parts.map((p) => (
+                  <tr key={p.label}>
+                    <td>{p.label}</td>
+                    <td className="num">
+                      {Math.round(p.score * 10) / 10} / {p.max}（{Math.round((p.score / p.max) * 100)}%）
+                    </td>
+                    <td className="num">{Math.round(p.minRate * 100)}%</td>
+                    <td className={p.passed ? s.partOk : s.partNg}>
+                      {p.passed ? t.mock.partOk : t.mock.partNg}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        )}
+
+        {result.timeSec && (
+          <TimeSection
+            questions={questions}
+            timeSec={result.timeSec}
+            durationMin={config.durationMin}
+            outcomes={result.outcomes}
+          />
+        )}
 
         <section>
           <h2 className="section-title">{t.mock.byTopic}</h2>
@@ -496,6 +569,62 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
   );
 }
 
+/** 時間配分: time per question against the exam's pace, and the questions that took longest. */
+function TimeSection({
+  questions,
+  timeSec,
+  durationMin,
+  outcomes,
+}: {
+  questions: Question[];
+  timeSec: Record<string, number>;
+  durationMin: number;
+  outcomes: MockResult['outcomes'];
+}) {
+  const report = timeReport(
+    questions.map((x) => x.id),
+    timeSec,
+    durationMin,
+  );
+  const numberOf = new Map(questions.map((x, i) => [x.id, i + 1]));
+  return (
+    <section>
+      <h2 className="section-title">{t.mock.timeTitle}</h2>
+      <p className={s.timeLine}>
+        <span>
+          {t.mock.timeBudget} <span className="num">{clock(report.budgetPerQuestion)}</span>
+        </span>
+        <span>
+          {t.mock.timeAverage} <span className="num">{clock(report.averageSpent)}</span>
+        </span>
+        {report.unopened.length > 0 && <span>{t.mock.unopened(report.unopened.length)}</span>}
+      </p>
+      {report.slow.length > 0 ? (
+        <>
+          <p className="meta">{t.mock.slowLead}</p>
+          <ul className={s.slowList}>
+            {report.slow.slice(0, 8).map(({ id, seconds }) => (
+              <li key={id}>
+                <a href={`#review-${numberOf.get(id)}`}>{t.question.number(numberOf.get(id)!)}</a>
+                <span className="num">{clock(seconds)}</span>
+                <span className="meta">
+                  {outcomes[id] === 'correct'
+                    ? t.question.correct
+                    : outcomes[id] === 'unanswered'
+                      ? t.mock.unanswered
+                      : t.question.incorrect}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="meta">{t.mock.noSlow}</p>
+      )}
+    </section>
+  );
+}
+
 function ReviewItem({
   number,
   question,
@@ -520,7 +649,7 @@ function ReviewItem({
       : undefined;
 
   return (
-    <details className={s.reviewItem}>
+    <details className={s.reviewItem} id={`review-${number}`}>
       <summary>
         <StatusMark record={record} />
         <span className={s.reviewNum}>{t.question.number(number)}</span>

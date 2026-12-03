@@ -176,6 +176,7 @@ const menu = [
         passRate={passRate}
         topicNames={Object.fromEntries(exam.topics.map((x) => [x.id, x.name]))}
         drillHref={routes.drill(exam.id)}
+        examName={exam.name}
       />
 
       <section>

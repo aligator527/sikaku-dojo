@@ -107,31 +107,62 @@ describe('question review schedule', () => {
 
   it('schedules a missed question for tomorrow and widens the interval on time', () => {
     let s = recordAttempt(emptyProgress(), 'q', 'incorrect', at('2026-11-01'), '2026-11-01');
-    expect(s.attempts.q!.review).toEqual({ stage: 0, due: '2026-11-02' });
-    s = recordAttempt(s, 'q', 'correct', at('2026-11-02'), '2026-11-02');
-    expect(s.attempts.q!.review).toEqual({ stage: 1, due: '2026-11-05' });
-    s = recordAttempt(s, 'q', 'correct', at('2026-11-05'), '2026-11-05');
-    expect(s.attempts.q!.review).toEqual({ stage: 2, due: '2026-11-12' });
+    expect(s.attempts.q!.review!.due).toBe('2026-11-02');
+    const gaps: number[] = [];
+    let day = '2026-11-02';
+    for (let i = 0; i < 3; i++) {
+      s = recordAttempt(s, 'q', 'correct', at(day), day);
+      const next = s.attempts.q!.review;
+      if (!next) break;
+      gaps.push(daysBetween(day, next.due));
+      day = next.due;
+    }
+    // Each on-time correct answer pushes the next review further out.
+    expect(gaps.length).toBeGreaterThan(1);
+    for (let i = 1; i < gaps.length; i++) expect(gaps[i]!).toBeGreaterThan(gaps[i - 1]!);
   });
 
-  it('ignores an early correct answer and restarts after another miss', () => {
+  it('ignores an early correct answer and shortens the interval after another miss', () => {
     let s = recordAttempt(emptyProgress(), 'q', 'incorrect', at('2026-11-01'), '2026-11-01');
+    const first = s.attempts.q!.review;
     s = recordAttempt(s, 'q', 'correct', at('2026-11-01'), '2026-11-01'); // immediate retry
-    expect(s.attempts.q!.review).toEqual({ stage: 0, due: '2026-11-02' });
-    s = recordAttempt(s, 'q', 'partial', at('2026-11-02'), '2026-11-02');
-    expect(s.attempts.q!.review).toEqual({ stage: 0, due: '2026-11-03' });
+    expect(s.attempts.q!.review).toEqual(first);
+    s = recordAttempt(s, 'q', 'correct', at('2026-11-02'), '2026-11-02');
+    const longer = daysBetween('2026-11-02', s.attempts.q!.review!.due);
+    s = recordAttempt(s, 'q', 'incorrect', at('2026-11-03'), '2026-11-03');
+    expect(daysBetween('2026-11-03', s.attempts.q!.review!.due)).toBeLessThanOrEqual(longer);
+    expect(s.attempts.q!.review!.difficulty!).toBeGreaterThan(first!.difficulty!);
   });
 
-  it('graduates after the last stage and never queues first-time correct answers', () => {
+  it('graduates once stable and never queues first-time correct answers', () => {
     let s = recordAttempt(emptyProgress(), 'q', 'incorrect', at('2026-11-01'), '2026-11-01');
     let day = '2026-11-01';
-    for (const gap of [1, 3, 7, 14, 30]) {
-      day = addDays(day, gap);
+    for (let i = 0; i < 12 && s.attempts.q!.review; i++) {
+      day = s.attempts.q!.review!.due;
       s = recordAttempt(s, 'q', 'correct', at(day), day);
     }
     expect(s.attempts.q!.review).toBeUndefined();
     s = recordAttempt(s, 'r', 'correct', at(day), day);
     expect(s.attempts.r!.review).toBeUndefined();
+  });
+
+  it('converts a review saved by the old fixed schedule', () => {
+    const old = parseProgress({
+      attempts: {
+        q: {
+          attempts: 1,
+          correct: 0,
+          last: 'incorrect',
+          lastAt: at('2026-11-01'),
+          streak: 0,
+          review: { stage: 1, due: '2026-11-05' },
+        },
+      },
+    });
+    expect(old.attempts.q!.review).toEqual({ stage: 1, due: '2026-11-05' });
+    const s = recordAttempt(old, 'q', 'correct', at('2026-11-05'), '2026-11-05');
+    expect(s.attempts.q!.review!.stability!).toBeGreaterThan(3);
+    expect(s.attempts.q!.review!.last).toBe('2026-11-05');
   });
 
   it('lists due and upcoming reviews', () => {

@@ -1,5 +1,6 @@
 import { getCollection } from 'astro:content';
 
+import type { MockPart } from '../../domain/mock-scoring';
 import type { BlueprintRow } from '../../domain/sampling';
 
 export interface MockDefinition {
@@ -13,6 +14,7 @@ export interface MockDefinition {
   passingRate: number;
   questions?: string[];
   blueprint?: BlueprintRow[];
+  parts?: MockPart[];
 }
 
 /** Reserved slug for the learner-configured mock. */
@@ -32,5 +34,6 @@ export async function getMocks(examId: string): Promise<MockDefinition[]> {
       passingRate: m.data.passingRate,
       questions: m.data.questions?.map((q) => q.id),
       blueprint: m.data.blueprint,
+      parts: m.data.parts,
     }));
 }

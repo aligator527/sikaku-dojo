@@ -1,6 +1,8 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, CalendarPlus } from 'lucide-react';
 
 import { daysBetween, summarize, toDateKey } from '../../domain/progress';
+import { examCalendar } from '../../domain/ics';
+import { studyPlan } from '../../domain/plan';
 import { focusTopics, MIN_ANSWERED, readiness } from '../../domain/readiness';
 import { t } from '../../i18n';
 import { progress as actions } from '../../stores/progress';
@@ -16,12 +18,20 @@ interface Props {
   topicNames: Record<string, string>;
   /** The drill page; the panel links to its 弱点 mode. */
   drillHref: string;
+  examName: string;
 }
 
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}`);
 
 /** Personal summary for one exam: counts, 合格可能性の目安 with focus topics, and the 受験予定日. */
-export default function ExamProgressPanel({ examId, questions, passRate, topicNames, drillHref }: Props) {
+export default function ExamProgressPanel({
+  examId,
+  questions,
+  passRate,
+  topicNames,
+  drillHref,
+  examName,
+}: Props) {
   const { progress, ready } = useProgress();
   const sum = summarize(
     progress,
@@ -32,6 +42,13 @@ export default function ExamProgressPanel({ examId, questions, passRate, topicNa
   const r = readiness(progress, questions, passRate);
   const focus = ready && r.answered > 0 ? focusTopics(r, progress, questions) : [];
   const byTopic = new Map(r.topics.map((x) => [x.topic, x]));
+  const plan = studyPlan(
+    progress,
+    questions.map((q) => q.id),
+    examDate,
+    today,
+    focus.length > 0,
+  );
 
   return (
     <section className={s.panel} aria-label={t.me.title}>
@@ -127,6 +144,40 @@ export default function ExamProgressPanel({ examId, questions, passRate, topicNa
           <span className={s.countdown}>{t.exam.daysLeft(daysBetween(today, examDate))}</span>
         )}
       </div>
+      {ready && plan.phase === 'build' && (
+        <p className={s.readinessNote}>
+          {t.plan.perDay(plan.newToday)}
+          {plan.pace !== 'unknown' && `・${t.plan.pace[plan.pace]}`}
+        </p>
+      )}
+      {ready && examDate && plan.phase !== 'over' && (
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          onClick={() => {
+            const ics = examCalendar({
+              examId,
+              examName,
+              examDate,
+              today,
+              newPerDay: plan.newToday,
+              url: window.location.href,
+              now: new Date().toISOString(),
+            });
+            const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sikaku-dojo-${examId}.ics`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+        >
+          <CalendarPlus size={15} aria-hidden />
+          {t.plan.calendar}
+        </button>
+      )}
+      {ready && plan.phase === 'final' && <p className={s.readinessNote}>{t.plan.final}</p>}
+      {ready && plan.overloaded && <p className={s.readinessNote}>{t.plan.overloaded}</p>}
     </section>
   );
 }

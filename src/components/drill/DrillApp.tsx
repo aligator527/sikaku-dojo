@@ -71,7 +71,7 @@ export default function DrillApp({ exam, groups }: Props) {
       topics: requested && allTopics.includes(requested) ? [requested] : allTopics,
       scope: isScope(scope) ? scope : 'all',
       sources: ['past', 'adapted', 'original'],
-      count: scope === 'review' ? 0 : 10,
+      count: Number(params.get('count')) > 0 ? Number(params.get('count')) : scope === 'review' ? 0 : 10,
       order: 'random',
     };
   });

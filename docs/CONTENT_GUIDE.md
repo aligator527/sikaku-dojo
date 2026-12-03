@@ -317,6 +317,15 @@ blueprint: # 毎回ランダムに抽出
   - count: 14 # topics 省略 = 全分野
 ```
 
+科目ごとの足切りがある試験は `parts` を書く。総得点が `passingRate` 以上でも、どれかの科目が
+`minRate` 未満なら不合格と判定する（簿記1級・診断士1次）。
+
+```yaml
+parts:
+  - { label: 商業簿記, sections: [shogyo], minRate: 0.4 }
+  - { label: 会計学, sections: [kaikeigaku], minRate: 0.4 }
+```
+
 `blueprint` の行は `sections`（大問）と `formats`（形式）でも絞り込める。簿記の本試験形式の模試は
 `{ sections: [q3], formats: [table], count: 1 }` のように、表の問題を本試験の配点どおりに入れている。
 

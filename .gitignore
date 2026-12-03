@@ -32,3 +32,6 @@ pnpm-debug.log*
 # Playwright
 test-results/
 playwright-report/
+
+# local state of scripts/watch-official.mjs
+.monitor/

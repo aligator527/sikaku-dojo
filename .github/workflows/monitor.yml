@@ -1,0 +1,73 @@
+name: Monitor links and official pages
+
+# Twice a week (Mon and Thu, 09:00 JST): check every external link, and compare the official
+# exam pages with the last run. Problems open (or update) an issue instead of failing silently.
+on:
+  schedule:
+    - cron: '0 0 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check links
+        id: check
+        continue-on-error: true
+        run: node scripts/check-links.mjs --out links.md
+      - name: Report broken links in an issue
+        if: steps.check.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create link-check --color FBCA04 --description "リンク切れの自動報告" --force
+          num=$(gh issue list --state open --label link-check --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue edit "$num" --body-file links.md
+          else
+            gh issue create --title "リンク切れの報告" --label link-check --body-file links.md
+          fi
+
+  official-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Fingerprints from the previous run live in the Actions cache (the newest entry wins).
+      - uses: actions/cache/restore@v4
+        with:
+          path: .monitor/official.json
+          key: official-pages-${{ github.run_id }}
+          restore-keys: official-pages-
+      - name: Compare official pages
+        id: watch
+        continue-on-error: true
+        run: node scripts/watch-official.mjs --state .monitor/official.json --out official.md
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: .monitor/official.json
+          key: official-pages-${{ github.run_id }}
+      - name: Open an issue for changed pages
+        if: steps.watch.outcome == 'failure' && hashFiles('official.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create official-update --color 1D76DB --description "公式ページの更新の自動検出" --force
+          gh issue create --title "公式ページの更新を検出（$(date +%F)）" --label official-update --body-file official.md

@@ -97,3 +97,22 @@ test('the printable booklet lists questions and answers', async ({ page }) => {
   await expect(page.locator('article.pq').first()).toBeVisible();
   await expect(page.getByRole('heading', { name: '解答・解説' })).toBeVisible();
 });
+
+test('similar questions are listed under a question', async ({ page }) => {
+  await page.goto(SINGLE);
+  const list = page.getByRole('region', { name: '類題' }).or(page.locator('section.similar'));
+  await expect(list.locator('a').first()).toBeVisible();
+});
+
+test("the home page shows today's menu once an exam date is set", async ({ page }) => {
+  await page.goto('exams/toukei-2/');
+  const inMonth = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel('受験予定日').fill(inMonth);
+  await expect(page.getByText(/1日の目安：新しい問題 \d+問/)).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /カレンダーに追加/ }).click();
+  expect((await download).suggestedFilename()).toBe('sikaku-dojo-toukei-2.ics');
+  await page.goto('');
+  await expect(page.getByRole('heading', { name: '今日のメニュー' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /新しい問題 \d+問/ })).toBeVisible();
+});

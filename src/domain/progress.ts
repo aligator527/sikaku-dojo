@@ -4,6 +4,9 @@
  * so a future cloud sync can reuse the same state shape and merge logic.
  */
 
+import { initialState, intervalFor, nextState, type MemoryState, type Rating } from './fsrs';
+import type { PartResult } from './mock-scoring';
+
 export const PROGRESS_VERSION = 1;
 const MAX_MOCK_HISTORY = 100;
 
@@ -17,16 +20,21 @@ export interface AttemptRecord {
   /** Consecutive correct answers. Two or more counts as 定着 (mastered). */
   streak: number;
   /**
-   * Spaced review of a question the learner got wrong: it comes back on `due`,
-   * and each on-time correct answer moves it to a longer interval until it graduates.
+   * Spaced review of a question the learner got wrong: it comes back on `due`, and each
+   * answer reschedules it (FSRS, see fsrs.ts) until it is stable enough to graduate.
    */
   review?: ReviewState;
 }
 
 export interface ReviewState {
-  /** Index into REVIEW_INTERVALS. */
-  stage: number;
   due: string;
+  /** FSRS memory state: days until recall falls to 90%, and difficulty 1–10. */
+  stability?: number;
+  difficulty?: number;
+  /** Local date of the last review. */
+  last?: string;
+  /** Old fixed-interval schedule (before FSRS); read once and converted. */
+  stage?: number;
 }
 
 /** Answers per local calendar day, for the study calendar and streaks. */
@@ -51,6 +59,10 @@ export interface MockResult {
   passed: boolean;
   byTopic: Record<string, { score: number; max: number }>;
   outcomes: Record<string, Outcome | 'unanswered'>;
+  /** 足切り parts, when the mock has them. */
+  parts?: PartResult[];
+  /** Seconds spent on each question. */
+  timeSec?: Record<string, number>;
 }
 
 /** Why a question was missed, chosen by the learner after a wrong answer. */
@@ -102,26 +114,51 @@ export const emptyProgress = (): ProgressState => ({
 
 /* ----------------------------- updates ----------------------------- */
 
-/** Days until a missed question comes back, by review stage. Passing the last stage graduates it. */
-export const REVIEW_INTERVALS = [1, 3, 7, 14, 30] as const;
+/** Intervals of the old fixed schedule, used to convert reviews saved before FSRS. */
+const LEGACY_INTERVALS = [1, 3, 7, 14, 30] as const;
+/** A question leaves the review queue once it would not come back for this many days. */
+export const GRADUATE_DAYS = 60;
+const MAX_INTERVAL = 365;
+
+const RATING: Record<Outcome, Rating> = { incorrect: 1, partial: 2, correct: 3 };
+
+/** The FSRS state of a review, converting one saved by the old fixed schedule. */
+function memoryOf(prev: ReviewState, today: string): { state: MemoryState; last: string } {
+  if (prev.stability !== undefined && prev.difficulty !== undefined)
+    return { state: { stability: prev.stability, difficulty: prev.difficulty }, last: prev.last ?? today };
+  const interval = LEGACY_INTERVALS[Math.min(prev.stage ?? 0, LEGACY_INTERVALS.length - 1)]!;
+  return { state: { stability: interval, difficulty: 6 }, last: addDays(prev.due, -interval) };
+}
 
 /**
- * Where a question stands in review after this answer:
- * a miss (re)starts the schedule; a correct answer on or after the due date advances it;
- * a correct answer before the due date (e.g. an immediate retry) changes nothing.
+ * Where a question stands in review after this answer.
+ * A first-time correct answer never enters review. A miss or partial answer starts (or
+ * continues) the FSRS schedule. A correct answer before the due date (an immediate retry)
+ * changes nothing; on or after it, the item is rescheduled — or graduates once stable.
  */
 export function nextReview(
   prev: ReviewState | undefined,
   outcome: Outcome,
   today: string,
 ): ReviewState | undefined {
-  if (outcome !== 'correct') return { stage: 0, due: addDays(today, REVIEW_INTERVALS[0]) };
-  if (!prev) return undefined;
-  if (today < prev.due) return prev;
-  const stage = prev.stage + 1;
-  return stage >= REVIEW_INTERVALS.length
-    ? undefined
-    : { stage, due: addDays(today, REVIEW_INTERVALS[stage]!) };
+  const g = RATING[outcome];
+  let state: MemoryState;
+  if (!prev) {
+    if (outcome === 'correct') return undefined;
+    state = initialState(g);
+  } else {
+    if (outcome === 'correct' && today < prev.due) return prev;
+    const { state: before, last } = memoryOf(prev, today);
+    state = nextState(before, g, Math.max(0, daysBetween(last, today)));
+  }
+  const days = Math.round(intervalFor(state.stability));
+  if (outcome === 'correct' && days >= GRADUATE_DAYS) return undefined;
+  return {
+    due: addDays(today, Math.min(MAX_INTERVAL, Math.max(1, days))),
+    stability: Math.round(state.stability * 1000) / 1000,
+    difficulty: Math.round(state.difficulty * 1000) / 1000,
+    last: today,
+  };
 }
 
 const bumpActivity = (state: ProgressState, day: string, change: Partial<DayActivity>) => {
@@ -398,7 +435,9 @@ const isNote = (v: unknown): v is NoteRecord =>
 const isReason = (v: unknown): v is ReasonRecord =>
   isRecord(v) && MISTAKE_REASONS.includes(v.reason as MistakeReason) && typeof v.at === 'string';
 const isReview = (v: unknown): v is ReviewState =>
-  isRecord(v) && typeof v.stage === 'number' && typeof v.due === 'string';
+  isRecord(v) &&
+  typeof v.due === 'string' &&
+  (typeof v.stage === 'number' || (typeof v.stability === 'number' && typeof v.difficulty === 'number'));
 
 /** Drops a malformed review instead of the whole attempt record. */
 const cleanAttempt = (r: AttemptRecord): AttemptRecord => {

@@ -114,6 +114,7 @@ async function run(): Promise<void> {
         if (!exam.sections.some((x) => x.id === sec))
           fail(where, `blueprint section "${sec}" is not defined`);
       }
+      // (parts are checked below)
       // A row that cannot be filled would silently shrink the mock (and its total score).
       const pool = questions.filter(
         (q) =>
@@ -127,6 +128,18 @@ async function run(): Promise<void> {
           where,
           `blueprint row ${JSON.stringify(row)} needs ${row.count} questions, only ${pool.length} match`,
         );
+    }
+  }
+
+  for (const m of mocks) {
+    const exam = exams.find((e) => e.id === m.data.exam.id)?.data;
+    for (const part of m.data.parts ?? []) {
+      const where = `mocks/${m.id} (part ${part.label})`;
+      if (!part.sections?.length && !part.topics?.length) fail(where, 'a part needs sections or topics');
+      for (const sec of part.sections ?? [])
+        if (exam && !exam.sections.some((x) => x.id === sec)) fail(where, `section "${sec}" is not defined`);
+      for (const tp of part.topics ?? [])
+        if (exam && !exam.topics.some((x) => x.id === tp)) fail(where, `topic "${tp}" is not defined`);
     }
   }
 

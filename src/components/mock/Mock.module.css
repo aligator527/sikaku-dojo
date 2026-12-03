@@ -376,3 +376,41 @@
   gap: var(--s-4);
   padding: var(--s-2) 0 var(--s-5);
 }
+
+.cutNote {
+  padding: var(--s-2) var(--s-3);
+  border-left: 3px solid var(--warn);
+  background: var(--warn-tint);
+  font-size: var(--fs-sm);
+}
+
+.partOk {
+  color: var(--shu);
+  font-weight: 700;
+}
+
+.partNg {
+  color: var(--ng);
+  font-weight: 700;
+}
+
+.timeLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  font-size: var(--fs-sm);
+}
+
+.slowList {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.slowList li {
+  display: flex;
+  gap: var(--s-3);
+  align-items: baseline;
+}

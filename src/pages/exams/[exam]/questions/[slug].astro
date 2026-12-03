@@ -17,6 +17,7 @@ import {
   type QuestionTerm,
 } from '../../../../lib/content';
 import { answerOnly, type Question } from '../../../../domain/question';
+import { similarQuestions } from '../../../../domain/similar';
 import { excerpt } from '../../../../lib/markdown/excerpt';
 import { routes } from '../../../../lib/paths';
 import { questionLd } from '../../../../lib/seo/structured-data';
@@ -25,11 +26,19 @@ export async function getStaticPaths() {
   // getStaticPaths runs in isolation: constants must live inside it.
   const MAX_TERMS = 10;
   const paths = [];
-  const { byQuestion } = await getMentionIndex();
+  const { byQuestion, allByQuestion } = await getMentionIndex();
   for (const exam of await getExams()) {
     const questions = await getQuestions(exam.id);
     const stems = new Map(
       (await getCollection('questions', (e) => e.data.exam.id === exam.id)).map((e) => [e.id, e.data.stem]),
+    );
+    const byId = new Map(questions.map((q) => [q.id, q]));
+    const similar = similarQuestions(
+      questions.map((q) => ({
+        id: q.id,
+        topics: q.topics,
+        terms: (allByQuestion.get(q.id) ?? []).map((t) => t.id),
+      })),
     );
     for (const [i, question] of questions.entries()) {
       paths.push({
@@ -41,6 +50,15 @@ export async function getStaticPaths() {
           next: questions[i + 1],
           summary: excerpt(stems.get(question.id) ?? '', 110),
           terms: (byQuestion.get(question.id) ?? []).slice(0, MAX_TERMS),
+          similar: (similar.get(question.id) ?? []).map((id) => {
+            const q = byId.get(id)!;
+            return {
+              slug: q.slug,
+              order: q.order,
+              topic: q.topics[0]!,
+              excerpt: excerpt(stems.get(id) ?? '', 60),
+            };
+          }),
         },
       });
     }
@@ -55,9 +73,10 @@ interface Props {
   next?: Question;
   summary: string;
   terms: QuestionTerm[];
+  similar: { slug: string; order: number; topic: string; excerpt: string }[];
 }
 
-const { exam, question, prev, next, summary, terms } = Astro.props;
+const { exam, question, prev, next, summary, terms, similar } = Astro.props;
 const label = t.question.number(question.order);
 const mainTopic = topicName(exam, question.topics[0]!).split(/[（(]/)[0];
 const pageUrl = new URL(Astro.url.pathname, Astro.site).toString();
@@ -123,6 +142,22 @@ const kind = question.source.kind === 'past' ? '過去問題' : '練習問題';
         </ul>
       )}
     </article>
+    {similar.length > 0 && (
+      <section class="similar" aria-labelledby="similar-title" data-pagefind-ignore data-print-hide>
+        <h2 id="similar-title" class="similar-title">
+          {t.question.similar}
+        </h2>
+        <ul>
+          {similar.map((x) => (
+            <li>
+              <a href={routes.question(exam.id, x.slug)}>{t.question.number(x.order)}</a>
+              <span class="similar-topic">{topicName(exam, x.topic).split(/[（(]/)[0]}</span>
+              <span class="similar-excerpt">{x.excerpt}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
     {question.source.kind === 'past' && (
       <p class="meta notice">
         {t.question.pastNotice}
@@ -182,6 +217,49 @@ const kind = question.source.kind === 'past' ? '過去問題' : '練習問題';
     align-items: baseline;
     flex-wrap: wrap;
     gap: var(--s-3);
+  }
+
+  .similar {
+    margin-top: var(--s-6);
+  }
+
+  .similar-title {
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+    margin-bottom: var(--s-2);
+  }
+
+  .similar ul {
+    display: grid;
+    gap: var(--s-1);
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+  }
+
+  .similar li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-3);
+    align-items: baseline;
+    padding: var(--s-2) 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .similar a {
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .similar-topic {
+    font-size: var(--fs-xs);
+    color: var(--ink-3);
+  }
+
+  .similar-excerpt {
+    flex: 1 1 16rem;
+    min-width: 0;
+    color: var(--ink-2);
   }
 
   .notice {

@@ -285,6 +285,20 @@ const mocks = defineCollection({
           }),
         )
         .optional(),
+      /**
+       * 足切り: parts of the mock (by 大問 or topics) that each need a minimum share of their
+       * points, on top of the overall passingRate (日商簿記1級, 中小企業診断士 1次).
+       */
+      parts: z
+        .array(
+          z.object({
+            label: z.string(),
+            sections: z.array(z.string()).optional(),
+            topics: z.array(z.string()).optional(),
+            minRate: z.number().min(0).max(1),
+          }),
+        )
+        .optional(),
     })
     .refine((m) => Boolean(m.questions?.length) !== Boolean(m.blueprint?.length), {
       message: 'a mock needs exactly one of `questions` or `blueprint`',

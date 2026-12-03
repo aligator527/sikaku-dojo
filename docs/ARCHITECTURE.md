@@ -79,6 +79,20 @@ from `/data/q/…json` with `PracticeQuestion`.
   and `src/scripts/term-popover.ts` (loaded by `BaseLayout`) shows them as a card on hover, focus or
   first tap — the same in static pages, drills, mocks and offline.
 
+## Spaced review, study plan, mocks
+
+- `src/domain/fsrs.ts` is the scheduler behind 今日の復習 (FSRS v4.5 formulas, default weights):
+  each missed question gets a stability and difficulty, the next review falls when recall is expected
+  to drop to 90%, and it graduates once the interval would reach 60 days. Reviews saved by the old
+  fixed schedule are converted on their next answer.
+- `src/domain/plan.ts` turns the 受験予定日 into a daily target (unanswered questions spread over the
+  days before the final week, plus due reviews and a 弱点 drill) and a pace from the last seven days.
+  The home page shows it as 今日のメニュー; `src/domain/ics.ts` exports the exam day and a daily
+  session as an .ics calendar file.
+- Mocks may declare `parts` with a minimum rate each (足切り, `src/domain/mock-scoring.ts`); the runner
+  also times each question and reports the ones that took over twice the per-question budget.
+- `src/domain/similar.ts` ranks 類題 by shared topics and glossary terms; question pages list four.
+
 ## Table questions
 
 `format: table` (簿記 精算表, 財務諸表, 勘定記入 …) is converted at build time into `AnswerTable`s of

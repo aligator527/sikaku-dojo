@@ -108,40 +108,48 @@ function ChoiceList({
   };
 
   return (
-    <ul className={s.choices} role={multiple ? 'group' : 'radiogroup'}>
-      {question.choicesHtml.map((html, i) => {
-        const n = i + 1;
-        const isAnswer = correct.has(n);
-        const isChosen = selected.has(n);
-        const state = reveal ? (isAnswer ? s.isCorrect : isChosen ? s.isWrong : '') : '';
-        return (
-          <li key={n}>
-            <label className={[s.choice, locked ? s.locked : '', state].join(' ')}>
-              <input
-                type={multiple ? 'checkbox' : 'radio'}
-                name={name}
-                checked={isChosen}
-                disabled={locked}
-                onChange={() => toggle(n)}
-              />
-              <span className={s.choiceLabel} aria-hidden="true">
-                {choiceLabel(choiceStyle, n)}
-              </span>
-              <span className="visually-hidden">{choiceLabel(choiceStyle, n)}：</span>
-              <span className={s.choiceText} dangerouslySetInnerHTML={{ __html: html }} />
-              <span className={s.choiceMark}>
-                {reveal && isAnswer && (
-                  <Circle size={22} strokeWidth={2.6} className={s.markOk} aria-label={t.question.correct} />
-                )}
-                {reveal && isChosen && !isAnswer && (
-                  <X size={22} strokeWidth={2.6} className={s.markNg} aria-label={t.question.incorrect} />
-                )}
-              </span>
-            </label>
-          </li>
-        );
-      })}
-    </ul>
+    // The group role sits on a wrapper so the <ul> keeps its list semantics (axe: listitem).
+    <div role={multiple ? 'group' : 'radiogroup'} aria-label={t.question.choices}>
+      <ul className={s.choices}>
+        {question.choicesHtml.map((html, i) => {
+          const n = i + 1;
+          const isAnswer = correct.has(n);
+          const isChosen = selected.has(n);
+          const state = reveal ? (isAnswer ? s.isCorrect : isChosen ? s.isWrong : '') : '';
+          return (
+            <li key={n}>
+              <label className={[s.choice, locked ? s.locked : '', state].join(' ')}>
+                <input
+                  type={multiple ? 'checkbox' : 'radio'}
+                  name={name}
+                  checked={isChosen}
+                  disabled={locked}
+                  onChange={() => toggle(n)}
+                />
+                <span className={s.choiceLabel} aria-hidden="true">
+                  {choiceLabel(choiceStyle, n)}
+                </span>
+                <span className="visually-hidden">{choiceLabel(choiceStyle, n)}：</span>
+                <span className={s.choiceText} dangerouslySetInnerHTML={{ __html: html }} />
+                <span className={s.choiceMark}>
+                  {reveal && isAnswer && (
+                    <Circle
+                      size={22}
+                      strokeWidth={2.6}
+                      className={s.markOk}
+                      aria-label={t.question.correct}
+                    />
+                  )}
+                  {reveal && isChosen && !isAnswer && (
+                    <X size={22} strokeWidth={2.6} className={s.markNg} aria-label={t.question.incorrect} />
+                  )}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -379,7 +387,7 @@ function TableField({
           ...columns.flatMap((label, ci) => (/摘要|科目|語句/.test(label) ? [ci] : [])),
         ]);
         return (
-          <div className={s.tableScroll} key={ti}>
+          <div className={s.tableScroll} key={ti} data-scroll-x>
             <table className={s.answerTable}>
               {table.captionHtml && <caption dangerouslySetInnerHTML={{ __html: table.captionHtml }} />}
               <TableHead table={table} />
@@ -482,7 +490,7 @@ export function AnswerTables({
   return (
     <div className={s.tableField}>
       {question.tables.map((table, ti) => (
-        <div className={s.tableScroll} key={ti}>
+        <div className={s.tableScroll} key={ti} data-scroll-x>
           <table className={s.answerTable}>
             {table.captionHtml && <caption dangerouslySetInnerHTML={{ __html: table.captionHtml }} />}
             <TableHead table={table} />

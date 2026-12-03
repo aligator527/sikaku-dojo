@@ -24,6 +24,7 @@ const refs: ExamRef[] = exams.map((exam) => ({
   name: exam.name,
   href: routes.exam(exam.id),
   drillHref: routes.drill(exam.id),
+  mocksHref: routes.mocks(exam.id),
 }));
 ---
 

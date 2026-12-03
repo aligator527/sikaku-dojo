@@ -36,6 +36,7 @@ export default function TopicTable({ groups, questions, topicHrefs }: Props) {
                   <span className={`${s.dim} num`}>{count > 0 ? `${count}問` : '—'}</span>
                   <span
                     className={s.bar}
+                    role="img"
                     aria-label={acc === null ? '未解答' : `正答率${Math.round(acc * 100)}%`}
                   >
                     <span className={s.track}>

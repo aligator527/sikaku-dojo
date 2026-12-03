@@ -47,14 +47,69 @@
   border-top: 1px solid var(--rule);
 }
 
-.continueRow {
+.continueItem {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 7rem auto;
-  gap: var(--s-3);
-  align-items: center;
+  gap: var(--s-2);
   padding: var(--s-3) 0;
   border-bottom: 1px solid var(--rule);
+}
+
+.continueRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: var(--s-3);
+  align-items: center;
   font-size: var(--fs-sm);
+}
+
+.plan {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.planHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-1) var(--s-3);
+  font-size: var(--fs-sm);
+}
+
+.planDays {
+  color: var(--shu);
+  font-weight: 700;
+}
+
+.pace {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.pace_ahead,
+.pace_ontrack {
+  color: var(--ai);
+}
+
+.pace_behind {
+  color: var(--warn);
+}
+
+.planItems {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.planLabel {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.planNote {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
 }
 
 .continueRow a {

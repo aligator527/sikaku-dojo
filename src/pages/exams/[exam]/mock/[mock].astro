@@ -20,6 +20,7 @@ export async function getStaticPaths() {
         passingRate: mock.passingRate,
         questions: mock.questions,
         blueprint: mock.blueprint,
+        parts: mock.parts,
       };
       paths.push({ params: { exam: exam.id, mock: mock.slug }, props: { exam, mock: config } });
     }
