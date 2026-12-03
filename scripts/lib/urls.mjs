@@ -25,7 +25,20 @@ export function officialLinks() {
   ]);
 }
 
-/** Every external link: official pages, 参考リンク and question sources. */
+/** Markdown files under a directory, recursively. */
+const markdownFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? markdownFiles(path.join(dir, e.name))
+      : e.name.endsWith('.md')
+        ? [path.join(dir, e.name)]
+        : [],
+  );
+
+// Only real links ([text](url) and <url>), not URLs mentioned in running text.
+const BODY_LINK = /\]\((https?:\/\/[^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g;
+
+/** Every external link: official pages, 参考リンク, question sources and links in the text. */
 export function allLinks() {
   const out = [...officialLinks()];
   for (const [f, d] of yamlFiles('resources'))
@@ -37,6 +50,11 @@ export function allLinks() {
       const url = m && YAML.parse(m[1])?.source?.url;
       if (url) out.push({ url, label: `${exam}/${f}`, where: `questions/${exam}` });
     }
+  for (const file of markdownFiles(content)) {
+    const rel = path.relative(content, file);
+    for (const m of readFileSync(file, 'utf8').matchAll(BODY_LINK))
+      out.push({ url: m[1] ?? m[2], label: rel, where: path.dirname(rel) });
+  }
   // One check per URL; keep every place it is used.
   const byUrl = new Map();
   for (const l of out) {

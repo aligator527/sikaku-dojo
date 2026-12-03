@@ -88,8 +88,9 @@ GitHub Pages のプロジェクトサイト（`https://<user>.github.io/<repo>/`
 
 そのほかのワークフロー:
 
-- `ci.yml` — プルリクエストで教材検査・テスト・型チェック・ビルドを実行。
-- `links.yml` — 毎週、教材内の外部リンク切れを確認し、あれば Issue を作成。
+- `ci.yml` — プルリクエストで教材検査・テスト・型チェック・ビルド・ブラウザテストを実行。
+- `monitor.yml` — 月曜・木曜に外部リンク切れと公式ページ（試験日程・出題範囲など）の更新を確認し、
+  あれば Issue を作成（`scripts/check-links.mjs`、`scripts/watch-official.mjs`）。
 
 ## 著作権について
 
