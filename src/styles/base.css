@@ -356,9 +356,18 @@ textarea:focus {
 /* ---------- print ---------- */
 
 @media print {
-  :root {
+  /* Always print in the light palette, whatever the screen theme. */
+  :root,
+  :root[data-theme='dark'] {
     --paper: #fff;
     --surface: #fff;
+    --surface-sunken: #f1f1f1;
+    --ink: #000;
+    --ink-2: #222;
+    --ink-3: #555;
+    --rule: #ccc;
+    --rule-strong: #999;
+    color-scheme: light;
   }
 
   .site-header,
@@ -366,8 +375,33 @@ textarea:focus {
   .tabs,
   .crumbs,
   .skip-link,
+  .term-card,
   [data-print-hide] {
     display: none !important;
+  }
+
+  /* Controls mean nothing on paper. */
+  button,
+  .btn {
+    display: none !important;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    break-after: avoid;
+  }
+
+  table,
+  figure,
+  pre,
+  .katex-display {
+    break-inside: avoid;
+  }
+
+  .katex-display {
+    overflow: visible;
   }
 
   body {

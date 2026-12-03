@@ -41,6 +41,20 @@ jobs:
           PUBLIC_GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
           PUBLIC_BING_SITE_VERIFICATION: ${{ vars.BING_SITE_VERIFICATION }}
           INDEXNOW_KEY: ${{ vars.INDEXNOW_KEY }}
+      # Nothing is published unless the main flows work in a real browser.
+      - name: Install Chromium for smoke tests
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Smoke tests (Playwright, against the build)
+        run: pnpm test:e2e
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - name: Keep the Playwright report when tests fail
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: test-results/
+          retention-days: 7
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

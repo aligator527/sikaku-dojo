@@ -184,6 +184,19 @@ export function grade(question: Question, response: Response): Grade {
     case 'essay': {
       const { selfGrade } = response as Extract<Response, { format: 'essay' }>;
       if (!selfGrade) return { correct: null, score: 0 };
+      if (typeof selfGrade === 'object') {
+        // Step-by-step self-check: the points of the steps the learner got, out of all steps.
+        const total = question.rubric.reduce((n, r) => n + r.points, 0);
+        const done = [...new Set(selfGrade.steps)]
+          .filter((i) => i >= 0 && i < question.rubric.length)
+          .reduce((n, i) => n + question.rubric[i]!.points, 0);
+        if (total === 0) return { correct: null, score: 0 };
+        return {
+          correct: done === total,
+          score: Math.round(question.points * (done / total) * 100) / 100,
+          cells: { correct: done, total },
+        };
+      }
       return { correct: selfGrade === 'good', score: question.points * SELF_GRADE_RATIO[selfGrade] };
     }
   }

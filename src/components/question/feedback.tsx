@@ -1,10 +1,10 @@
 import { ChevronRight, Circle, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { ChoiceStyle } from '../../config/catalog';
 import type { Grade } from '../../domain/grading';
 import { choiceLabel, DIFFICULTY_LABEL, FORMAT_LABEL, SOURCE_KIND_LABEL } from '../../domain/labels';
-import type { ExamContext, Question, SelfGrade } from '../../domain/question';
+import type { ExamContext, Question, RubricStep, SelfCheck, SelfGrade } from '../../domain/question';
 import { t } from '../../i18n';
 import { AnswerTables, JournalTable } from './inputs';
 import s from './Question.module.css';
@@ -124,7 +124,9 @@ export function Verdict({
       </span>
       {grade.cells && (
         <span className={`${s.cellsLine} num`}>
-          {t.question.table.cells(grade.cells.correct, grade.cells.total)}
+          {question.format === 'essay'
+            ? t.question.selfScore(grade.cells.correct, grade.cells.total)
+            : t.question.table.cells(grade.cells.correct, grade.cells.total)}
         </span>
       )}
       {/* Table questions mark each box in place, so the verdict does not repeat the whole table. */}
@@ -144,10 +146,94 @@ interface ExplanationProps {
   /** Lets an island elsewhere on the page open this block (see PracticeQuestion's explanationId). */
   id?: string;
   /** Essay only: called with the learner's self-assessment. */
-  onSelfGrade?: (grade: SelfGrade) => void;
-  selfGrade?: SelfGrade;
+  onSelfGrade?: (grade: SelfCheck) => void;
+  selfGrade?: SelfCheck;
   /** Hide the "正解は …" line when a verdict above already shows it. */
   hideAnswerKey?: boolean;
+}
+
+/**
+ * Step-by-step self-check against the rubric: tick the steps achieved, then record the score.
+ * With `labels`, each step shows its criterion; without, the steps are numbered and refer to
+ * the rubric printed above (the static question page).
+ */
+export function StepCheck({
+  rubric,
+  kind,
+  value,
+  onSubmit,
+  labels,
+}: {
+  rubric: RubricStep[];
+  kind: 'steps' | 'criteria';
+  value?: SelfCheck;
+  onSubmit: (check: SelfCheck) => void;
+  labels: boolean;
+}) {
+  const submitted = typeof value === 'object' ? value.steps : null;
+  const [checked, setChecked] = useState<number[]>(submitted ?? []);
+  const shown = submitted ?? checked;
+  const total = rubric.reduce((n, r) => n + r.points, 0);
+  const got = shown.reduce((n, i) => n + (rubric[i]?.points ?? 0), 0);
+  return (
+    <div className={s.stepCheck}>
+      <p className="meta">{kind === 'steps' ? t.question.stepCheckPrompt : t.question.criteriaCheckPrompt}</p>
+      <ol className={labels ? s.steps : `${s.steps} ${s.stepsCompact}`}>
+        {rubric.map((r, i) => (
+          <li key={i}>
+            <label>
+              <input
+                type="checkbox"
+                checked={shown.includes(i)}
+                disabled={submitted !== null}
+                onChange={(e) => setChecked((c) => (e.target.checked ? [...c, i] : c.filter((x) => x !== i)))}
+              />
+              {labels ? (
+                <span dangerouslySetInnerHTML={{ __html: r.html }} />
+              ) : (
+                <span>{kind === 'steps' ? t.question.step(i + 1) : t.question.criterion(i + 1)}</span>
+              )}
+              {kind === 'steps' && (
+                <span className={`${s.stepPoints} num`}>{t.question.pointsLabel(r.points)}</span>
+              )}
+            </label>
+          </li>
+        ))}
+      </ol>
+      <div className={s.stepTotal}>
+        <span className="num">{t.question.selfScore(got, total)}</span>
+        {submitted === null && (
+          <button type="button" className="btn btn--sm" onClick={() => onSubmit({ steps: checked })}>
+            {t.question.recordSelfCheck}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Overall self-grade for essays without a rubric, or step check when there is one. */
+export function SelfAssessment({
+  rubric,
+  kind,
+  onSelfGrade,
+  selfGrade,
+  labels,
+}: {
+  rubric: RubricStep[];
+  kind: 'steps' | 'criteria';
+  onSelfGrade: (grade: SelfCheck) => void;
+  selfGrade?: SelfCheck;
+  labels: boolean;
+}) {
+  return rubric.length > 0 ? (
+    <StepCheck rubric={rubric} kind={kind} value={selfGrade} onSubmit={onSelfGrade} labels={labels} />
+  ) : (
+    <SelfGradeButtons
+      onSelfGrade={onSelfGrade}
+      selfGrade={typeof selfGrade === 'string' ? selfGrade : undefined}
+    />
+  );
 }
 
 export function SelfGradeButtons({
@@ -214,17 +300,37 @@ export function Explanation({
                 dangerouslySetInnerHTML={{ __html: question.modelAnswerHtml }}
               />
             </section>
-            {question.rubricHtml.length > 0 && (
+            {question.rubric.length > 0 && (
               <section>
                 <h3 className={s.explainTitle}>{t.question.rubric}</h3>
-                <ul className={s.rubric}>
-                  {question.rubricHtml.map((r) => (
-                    <li key={r} dangerouslySetInnerHTML={{ __html: r }} />
-                  ))}
-                </ul>
+                {onSelfGrade ? (
+                  <StepCheck
+                    rubric={question.rubric}
+                    kind={question.rubricKind}
+                    value={selfGrade}
+                    onSubmit={onSelfGrade}
+                    labels
+                  />
+                ) : (
+                  <ol className={question.rubricKind === 'steps' ? s.rubric : s.criteria}>
+                    {question.rubric.map((r, i) => (
+                      <li key={i}>
+                        <span dangerouslySetInnerHTML={{ __html: r.html }} />
+                        {question.rubricKind === 'steps' && (
+                          <span className={`${s.stepPoints} num`}>{t.question.pointsLabel(r.points)}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </section>
             )}
-            {onSelfGrade && <SelfGradeButtons onSelfGrade={onSelfGrade} selfGrade={selfGrade} />}
+            {onSelfGrade && question.rubric.length === 0 && (
+              <SelfGradeButtons
+                onSelfGrade={onSelfGrade}
+                selfGrade={typeof selfGrade === 'string' ? selfGrade : undefined}
+              />
+            )}
           </>
         ) : (
           !hideAnswerKey && <AnswerKey question={question} choiceStyle={choiceStyle} />

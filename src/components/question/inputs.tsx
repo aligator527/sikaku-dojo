@@ -468,8 +468,17 @@ function TableField({
   );
 }
 
-/** The filled-in tables, for the answer key in the explanation. */
-export function AnswerTables({ question }: { question: Extract<Question, { format: 'table' }> }) {
+/**
+ * The filled-in tables, for the answer key in the explanation — or, with `blank`, the empty
+ * sheet with its boxes outlined (the printed 問題冊子).
+ */
+export function AnswerTables({
+  question,
+  blank = false,
+}: {
+  question: Extract<Question, { format: 'table' }>;
+  blank?: boolean;
+}) {
   return (
     <div className={s.tableField}>
       {question.tables.map((table, ti) => (
@@ -490,9 +499,16 @@ export function AnswerTables({ question }: { question: Extract<Question, { forma
                     ) : (
                       <td
                         key={ci}
-                        className={[s.keyBox, typeof cell.answer === 'number' ? s.amount : ''].join(' ')}
+                        className={[
+                          blank ? s.blankBox : s.keyBox,
+                          typeof cell.answer === 'number' ? s.amount : '',
+                        ].join(' ')}
                       >
-                        {cell.answer === null ? '' : `${cell.prefix ?? ''}${boxAnswerText(cell)}`}
+                        {blank
+                          ? (cell.prefix ?? '')
+                          : cell.answer === null
+                            ? ''
+                            : `${cell.prefix ?? ''}${boxAnswerText(cell)}`}
                       </td>
                     ),
                   )}

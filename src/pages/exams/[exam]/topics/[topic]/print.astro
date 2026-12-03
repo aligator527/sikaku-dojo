@@ -1,0 +1,286 @@
+---
+/**
+ * 問題冊子: every question of one topic laid out for paper — questions with answer spaces,
+ * then 解答・解説 on a new page. Static HTML only (nothing to hydrate), noindex, kept out of
+ * the sitemap and of offline packs.
+ */
+import { Printer } from '@lucide/astro';
+
+import { AnswerKey, QuestionBody } from '../../../../../components/question/feedback';
+import { AnswerTables } from '../../../../../components/question/inputs';
+import q from '../../../../../components/question/Question.module.css';
+import { choiceLabel } from '../../../../../domain/labels';
+import { t } from '../../../../../i18n';
+import BaseLayout from '../../../../../layouts/BaseLayout.astro';
+import { getExams, getQuestions, type Exam } from '../../../../../lib/content';
+import { routes } from '../../../../../lib/paths';
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const exam of await getExams()) {
+    const questions = await getQuestions(exam.id);
+    for (const topic of exam.topics) {
+      if (questions.some((x) => x.topics.includes(topic.id)))
+        paths.push({ params: { exam: exam.id, topic: topic.id }, props: { exam, topicId: topic.id } });
+    }
+  }
+  return paths;
+}
+
+interface Props {
+  exam: Exam;
+  topicId: string;
+}
+
+const { exam, topicId } = Astro.props;
+const topic = exam.topics.find((x) => x.id === topicId)!;
+const shortName = topic.name.split(/[（(]/)[0]!;
+const questions = (await getQuestions(exam.id)).filter((x) => x.topics.includes(topicId));
+const title = `${exam.shortName} ${t.print.title(shortName, questions.length)}`;
+const yen = (n: number) => n.toLocaleString('ja-JP');
+---
+
+<BaseLayout title={title} description={`${exam.name}「${shortName}」の問題を印刷用にまとめた冊子。`} noindex>
+  <div class="container booklet">
+    <header class="head">
+      <p class="eyebrow">{exam.name}</p>
+      <h1>{t.print.title(shortName, questions.length)}</h1>
+      <p class="meta" data-print-hide>
+        {t.print.lead}
+      </p>
+      <p class="actions" data-print-hide>
+        <button type="button" class="btn" data-print>
+          <Printer size={16} aria-hidden="true" />
+          {t.print.print}
+        </button>
+        <a class="btn btn--ghost" href={routes.topic(exam.id, topicId)}>
+          {shortName}
+        </a>
+      </p>
+    </header>
+
+    {questions.map((question, i) => (
+      <article class="pq">
+        <h2 class="pq-num">
+          問{i + 1}
+          <small>{t.print.original(t.question.number(question.order))}</small>
+        </h2>
+        <QuestionBody question={question} />
+        {(question.format === 'single' || question.format === 'multiple') && (
+          <ol class="choices">
+            {question.choicesHtml.map((c, k) => (
+              <li>
+                <span class="label">{choiceLabel(exam.choiceStyle, k + 1)}</span>
+                <span set:html={c} />
+              </li>
+            ))}
+          </ol>
+        )}
+        {question.format === 'numeric' && (
+          <p class="answer-line">
+            {t.print.answerLine}　<span class="blank" />
+            {question.answer.unit}
+            {question.inputHint && <span class="hint">{question.inputHint}</span>}
+          </p>
+        )}
+        {question.format === 'journal' && (
+          <>
+            <p class="hint">
+              {t.print.accounts}：{question.accounts.join('、')}
+            </p>
+            <table class="journal">
+              <thead>
+                <tr>
+                  <th colspan="2">{t.question.journal.debit}</th>
+                  <th colspan="2">{t.question.journal.credit}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[0, 1, 2, 3].map(() => (
+                  <tr>
+                    <td />
+                    <td />
+                    <td />
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+        {question.format === 'table' && (
+          <>
+            {question.accounts && (
+              <p class="hint">
+                {t.print.accounts}：{question.accounts.join('、')}
+              </p>
+            )}
+            <AnswerTables question={question} blank />
+          </>
+        )}
+        {question.format === 'essay' && (
+          <div
+            class="essay"
+            style={`min-height: ${question.charLimit ? Math.max(6, Math.ceil(question.charLimit / 40)) * 2 : 24}em`}
+          />
+        )}
+      </article>
+    ))}
+
+    <section class="answers">
+      <h2 class="answers-title">{t.print.answers}</h2>
+      {questions.map((question, i) => (
+        <article class="pa">
+          <h3 class="pq-num">問{i + 1}</h3>
+          {question.format === 'essay' ? (
+            <>
+              <div class="prose prose--tight" set:html={question.modelAnswerHtml} />
+              {question.rubric.length > 0 && (
+                <ol class={question.rubricKind === 'steps' ? q.rubric : q.criteria}>
+                  {question.rubric.map((r) => (
+                    <li>
+                      <span set:html={r.html} />
+                      {question.rubricKind === 'steps' && (
+                        <span class={q.stepPoints}>{t.question.pointsLabel(r.points)}</span>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </>
+          ) : (
+            <AnswerKey question={question} choiceStyle={exam.choiceStyle} />
+          )}
+          {question.format === 'numeric' && question.answer.tolerance > 0 && (
+            <p class="hint">（許容誤差 ±{yen(question.answer.tolerance)}）</p>
+          )}
+          <div class="prose prose--tight explanation" set:html={question.explanationHtml} />
+        </article>
+      ))}
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  .booklet {
+    max-width: 50rem;
+    padding-top: var(--s-5);
+    padding-bottom: var(--s-8);
+  }
+
+  .head {
+    display: grid;
+    gap: var(--s-2);
+    margin-bottom: var(--s-6);
+    padding-bottom: var(--s-4);
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .eyebrow {
+    font-size: var(--fs-sm);
+    color: var(--ink-3);
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+
+  .pq,
+  .pa {
+    display: grid;
+    gap: var(--s-3);
+    padding: var(--s-5) 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .pq-num {
+    font-size: var(--fs-lg);
+  }
+
+  .pq-num small {
+    margin-left: var(--s-2);
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+
+  .choices {
+    display: grid;
+    gap: var(--s-1);
+    padding: 0;
+    list-style: none;
+  }
+
+  .choices li {
+    display: flex;
+    gap: var(--s-2);
+  }
+
+  .label {
+    flex: none;
+    min-width: 1.6em;
+    font-weight: 700;
+  }
+
+  .answer-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-2);
+  }
+
+  .blank {
+    display: inline-block;
+    width: 12em;
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .hint {
+    font-size: var(--fs-sm);
+    color: var(--ink-2);
+  }
+
+  .journal {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .journal th,
+  .journal td {
+    height: 2.2em;
+    padding: var(--s-1) var(--s-2);
+    border: 1px solid var(--rule-strong);
+  }
+
+  .essay {
+    border: 1px solid var(--rule-strong);
+    background-image: repeating-linear-gradient(transparent 0 1.95em, var(--rule) 1.95em 2em);
+  }
+
+  .answers-title {
+    margin-top: var(--s-7);
+    padding-bottom: var(--s-2);
+    border-bottom: 1px solid var(--ink);
+  }
+
+  @media print {
+    .booklet {
+      max-width: none;
+      padding: 0;
+    }
+
+    .pq {
+      break-inside: avoid-page;
+    }
+
+    .answers {
+      break-before: page;
+    }
+
+    .answers-title {
+      margin-top: 0;
+    }
+  }
+</style>

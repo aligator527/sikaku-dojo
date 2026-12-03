@@ -3,15 +3,15 @@
  * One topic of one exam: every question as a plain, crawlable list. These are the pages a
  * search for "統計検定2級 仮説検定 問題" should land on; drills and mocks link here too.
  */
-import { BookOpen, Dumbbell, Sigma } from '@lucide/astro';
+import { BookOpen, Dumbbell, Printer, Sigma } from '@lucide/astro';
 import { getCollection } from 'astro:content';
 
-import { DIFFICULTY_LABEL, FORMAT_LABEL, SOURCE_KIND_LABEL } from '../../../../domain/labels';
-import { t } from '../../../../i18n';
-import ExamLayout from '../../../../layouts/ExamLayout.astro';
-import { getExams, getFormulaSheet, getQuestions, type Exam } from '../../../../lib/content';
-import { excerpt } from '../../../../lib/markdown/excerpt';
-import { routes } from '../../../../lib/paths';
+import { DIFFICULTY_LABEL, FORMAT_LABEL, SOURCE_KIND_LABEL } from '../../../../../domain/labels';
+import { t } from '../../../../../i18n';
+import ExamLayout from '../../../../../layouts/ExamLayout.astro';
+import { getExams, getFormulaSheet, getQuestions, type Exam } from '../../../../../lib/content';
+import { excerpt } from '../../../../../lib/markdown/excerpt';
+import { routes } from '../../../../../lib/paths';
 
 export async function getStaticPaths() {
   const paths = [];
@@ -71,6 +71,10 @@ const description =
       <a class="btn btn--ghost" href={routes.examGlossary(exam.id)}>
         <BookOpen size={16} aria-hidden="true" />
         {t.examTabs.glossary}
+      </a>
+      <a class="btn btn--ghost" href={routes.topicPrint(exam.id, topicId)}>
+        <Printer size={16} aria-hidden="true" />
+        {t.print.booklet}
       </a>
     </p>
   </header>

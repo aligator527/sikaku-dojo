@@ -84,7 +84,14 @@ describe('grade', () => {
   });
 
   it('leaves essays ungraded until self-assessed', () => {
-    const q: Question = { ...base, id: 'e', format: 'essay', modelAnswerHtml: '', rubricHtml: [] };
+    const q: Question = {
+      ...base,
+      id: 'e',
+      format: 'essay',
+      modelAnswerHtml: '',
+      rubric: [],
+      rubricKind: 'criteria',
+    };
     expect(grade(q, { format: 'essay', text: '...' })).toEqual({ correct: null, score: 0 });
     expect(grade(q, { format: 'essay', text: '...', selfGrade: 'partial' })).toEqual({
       correct: false,
@@ -250,5 +257,32 @@ describe('boxes behind a printed △', () => {
   };
   it.each(['8000', '8,000', '△8,000', '-8000'])('accepts %s', (v) => {
     expect(grade(question, { format: 'table', values: { '0-0-1': v } }).correct).toBe(true);
+  });
+});
+
+describe('essay self-check by steps', () => {
+  const question: Question = {
+    ...base,
+    id: 'test/o-essay',
+    points: 10,
+    format: 'essay',
+    modelAnswerHtml: '',
+    rubricKind: 'steps',
+    rubric: [
+      { html: 'a', points: 2 },
+      { html: 'b', points: 3 },
+      { html: 'c', points: 5 },
+    ],
+  };
+  const check = (steps: number[]) => grade(question, { format: 'essay', text: 'x', selfGrade: { steps } });
+
+  it('scores the points of the steps achieved', () => {
+    expect(check([0, 1, 2])).toEqual({ correct: true, score: 10, cells: { correct: 10, total: 10 } });
+    expect(check([0, 2])).toEqual({ correct: false, score: 7, cells: { correct: 7, total: 10 } });
+    expect(check([])).toEqual({ correct: false, score: 0, cells: { correct: 0, total: 10 } });
+  });
+
+  it('ignores duplicates and indices out of range', () => {
+    expect(check([1, 1, 9]).score).toBe(3);
   });
 });

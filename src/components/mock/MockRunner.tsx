@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { grade, isAnswered } from '../../domain/grading';
 import type { MockResult } from '../../domain/progress';
-import type { ExamContext, Question, QuestionMeta, Response, SelfGrade } from '../../domain/question';
+import type { ExamContext, Question, QuestionMeta, Response, SelfCheck } from '../../domain/question';
 import { createRng, drawFromBlueprint, type BlueprintRow } from '../../domain/sampling';
 import { t } from '../../i18n';
 import { progress } from '../../stores/progress';
@@ -231,7 +231,7 @@ export default function MockRunner({ exam, mock, listHref }: Props) {
     setPhase('result');
   }
 
-  const selfGrade = (question: Question, g: SelfGrade) => {
+  const selfGrade = (question: Question, g: SelfCheck) => {
     const r = responses[question.id];
     if (r?.format !== 'essay' || r.selfGrade) return;
     const next: Response = { ...r, selfGrade: g };
@@ -509,7 +509,7 @@ function ReviewItem({
   exam: ExamContext;
   response: Response;
   outcome: MockResult['outcomes'][string] | undefined;
-  onSelfGrade: (g: SelfGrade) => void;
+  onSelfGrade: (g: SelfCheck) => void;
 }) {
   const [open, setOpen] = useState(true);
   const answered = isAnswered(response);

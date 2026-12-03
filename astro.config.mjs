@@ -23,6 +23,7 @@ const watchIgnored =
 
 /** Pages marked noindex (personal, interactive-only or utility) stay out of the sitemap too. */
 const NOT_IN_SITEMAP = [
+  /\/topics\/[^/]+\/print\/$/,
   /\/search\/$/,
   /\/me\/$/,
   /\/offline\/$/,

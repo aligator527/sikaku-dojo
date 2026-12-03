@@ -74,11 +74,18 @@ export type NumericQuestion = QuestionBase & { format: 'numeric'; answer: Numeri
 export type JournalQuestion = QuestionBase & { format: 'journal'; accounts: string[]; answer: JournalEntry };
 /** 勘定記入・精算表・財務諸表などの表を埋める問題。Text boxes become a select when `accounts` is given. */
 export type TableQuestion = QuestionBase & { format: 'table'; accounts?: string[]; tables: AnswerTable[] };
+export interface RubricStep {
+  html: string;
+  points: number;
+}
+
 export type EssayQuestion = QuestionBase & {
   format: 'essay';
   modelAnswerHtml: string;
-  /** 採点のポイント, each rendered from Markdown (they may contain math). */
-  rubricHtml: string[];
+  /** 採点のポイント, rendered from Markdown, with their points. */
+  rubric: RubricStep[];
+  /** steps = scored steps of the model answer; criteria = plain 1-point checkpoints (採点の観点). */
+  rubricKind: 'steps' | 'criteria';
   charLimit?: number;
 };
 
@@ -121,7 +128,9 @@ export const toMeta = (q: Question): QuestionMeta => ({
  */
 export function answerOnly(q: Question): Question {
   const slim = { ...q, stemHtml: '', passageHtml: undefined, explanationHtml: '' };
-  return slim.format === 'essay' ? { ...slim, modelAnswerHtml: '', rubricHtml: [] } : slim;
+  return slim.format === 'essay'
+    ? { ...slim, modelAnswerHtml: '', rubric: slim.rubric.map((r) => ({ html: '', points: r.points })) }
+    : slim;
 }
 
 /** What the learner submitted. Mirrors Question['format']. */
@@ -132,9 +141,11 @@ export type Response =
   | { format: 'journal'; entry: JournalEntry }
   /** Typed values by cell key (see tableCellKey). */
   | { format: 'table'; values: Record<string, string> }
-  | { format: 'essay'; text: string; selfGrade?: SelfGrade };
+  | { format: 'essay'; text: string; selfGrade?: SelfCheck };
 
 export type SelfGrade = 'good' | 'partial' | 'poor';
+/** How the learner marked an essay: overall, or step by step against the rubric (indices of steps done). */
+export type SelfCheck = SelfGrade | { steps: number[] };
 
 /** Key of a table cell in a table response: "<table>-<row>-<column>", all 0-based. */
 export const tableCellKey = (table: number, row: number, column: number) => `${table}-${row}-${column}`;

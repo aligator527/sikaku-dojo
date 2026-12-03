@@ -80,6 +80,8 @@ export default function serviceWorker() {
         // Single-question pages are left out — offline, the fallback page renders them from the
         // question JSON (src/components/offline/OfflineFallback.tsx) — which halves the download.
         const isQuestionPage = (rel) => /^exams\/[^/]+\/questions\/[^/]+\/index\.html$/.test(rel);
+        // 問題冊子 (print) pages repeat whole topics; they are for printing online, not offline.
+        const isPrintPage = (rel) => /\/print\/index\.html$/.test(rel);
         mkdirSync(path.join(dist, 'offline'), { recursive: true });
         const examIds = readdirSync(path.join(dist, 'exams')).filter((n) =>
           statSync(path.join(dist, 'exams', n)).isDirectory(),
@@ -91,7 +93,10 @@ export default function serviceWorker() {
               .map((f) => f.rel)
               .filter(
                 (rel) =>
-                  (rel.startsWith(`exams/${id}/`) && rel.endsWith('.html') && !isQuestionPage(rel)) ||
+                  (rel.startsWith(`exams/${id}/`) &&
+                    rel.endsWith('.html') &&
+                    !isQuestionPage(rel) &&
+                    !isPrintPage(rel)) ||
                   rel.startsWith(`data/q/${id}/`),
               )
               .map(toUrlPath),

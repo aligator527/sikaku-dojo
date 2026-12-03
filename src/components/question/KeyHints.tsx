@@ -13,7 +13,7 @@ export function KeyHints({
 }) {
   const k = t.shortcuts;
   return (
-    <p className={s.keyHints} aria-label={k.title}>
+    <p className={s.keyHints} aria-label={k.title} data-print-hide>
       {choices > 0 && (
         <span>
           <kbd>1</kbd>〜<kbd>{Math.min(9, choices)}</kbd> {k.choose}

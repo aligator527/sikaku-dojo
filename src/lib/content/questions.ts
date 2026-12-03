@@ -73,7 +73,14 @@ async function toQuestion(entry: QuestionEntry, order: number): Promise<Question
         ...base,
         format: 'essay',
         modelAnswerHtml: await renderMarkdown(d.modelAnswer),
-        rubricHtml: await Promise.all(d.rubric.map(renderInline)),
+        rubricKind: d.rubric.some((r) => typeof r !== 'string') ? 'steps' : 'criteria',
+        rubric: await Promise.all(
+          d.rubric.map(async (r) =>
+            typeof r === 'string'
+              ? { html: await renderInline(r), points: 1 }
+              : { html: await renderInline(r.step), points: r.points },
+          ),
+        ),
         charLimit: d.charLimit,
       };
   }

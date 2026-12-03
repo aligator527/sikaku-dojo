@@ -304,7 +304,19 @@ function checkQuestion(file) {
     if (typeof q.modelAnswer !== 'string' || !q.modelAnswer.trim()) error(file, 'modelAnswer is empty');
     checkText(file, 'modelAnswer', q.modelAnswer);
     if (q.rubric !== undefined && !Array.isArray(q.rubric)) error(file, 'rubric must be a list');
-    (q.rubric ?? []).forEach((r, i) => checkText(file, `rubric ${i + 1}`, r));
+    (q.rubric ?? []).forEach((r, i) => {
+      if (typeof r === 'string') return checkText(file, `rubric ${i + 1}`, r);
+      if (!r || typeof r !== 'object' || typeof r.step !== 'string' || !r.step.trim())
+        return error(file, `rubric ${i + 1}: use text or { step: …, points: n }`);
+      for (const key of Object.keys(r))
+        if (!['step', 'points'].includes(key)) error(file, `rubric ${i + 1}: unknown key "${key}"`);
+      if (r.points !== undefined && !(typeof r.points === 'number' && r.points > 0))
+        error(file, `rubric ${i + 1}: points must be > 0`);
+      checkText(file, `rubric ${i + 1}`, r.step);
+    });
+    const stepped = (q.rubric ?? []).filter((r) => typeof r === 'object').length;
+    if (stepped > 0 && stepped < (q.rubric ?? []).length)
+      warn(file, 'mixes plain rubric lines with { step, points }; use one style');
     if (q.charLimit !== undefined && !(isInt(q.charLimit) && q.charLimit > 0))
       error(file, 'charLimit must be a positive integer');
   }

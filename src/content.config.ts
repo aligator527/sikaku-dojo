@@ -178,7 +178,13 @@ const questionSchema = z.discriminatedUnion('format', [
   questionBase.extend({
     format: z.literal('essay'),
     modelAnswer: z.string(),
-    rubric: z.array(z.string()).default([]),
+    /**
+     * 採点のポイント. A plain string is a 1-point criterion; { step, points } is a step of the
+     * model answer with its points, used for step-by-step self-checking.
+     */
+    rubric: z
+      .array(z.union([z.string(), z.object({ step: z.string(), points: z.number().positive().default(1) })]))
+      .default([]),
     charLimit: z.number().int().positive().optional(),
   }),
 ]);

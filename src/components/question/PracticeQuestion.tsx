@@ -3,12 +3,12 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
 import { grade as gradeResponse, isAnswered, type Grade } from '../../domain/grading';
 import type { Outcome } from '../../domain/progress';
-import type { ExamContext, Question, Response, SelfGrade } from '../../domain/question';
+import type { ExamContext, Question, Response, SelfCheck } from '../../domain/question';
 import { t } from '../../i18n';
 import { progress } from '../../stores/progress';
 import { useProgress } from '../hooks/useProgress';
 import { digitKeys, useShortcuts } from '../hooks/useShortcuts';
-import { Explanation, QuestionBody, SelfGradeButtons, Verdict } from './feedback';
+import { Explanation, QuestionBody, SelfAssessment, Verdict } from './feedback';
 import { AnswerInput, emptyResponse, pressChoice } from './inputs';
 import { KeyHints } from './KeyHints';
 import { MistakeReasons, NoteButton, NoteEditor } from './QuestionNotes';
@@ -121,7 +121,7 @@ export function PracticeQuestion({
     if (question.format === 'single' && r.format === 'single' && r.choice > 0) finish(r);
   };
 
-  const onSelfGrade = (selfGrade: SelfGrade) => {
+  const onSelfGrade = (selfGrade: SelfCheck) => {
     if (response.format !== 'essay' || response.selfGrade) return;
     const r: Response = { ...response, selfGrade };
     setResponse(r);
@@ -172,7 +172,7 @@ export function PracticeQuestion({
         locked={locked}
         reveal={locked}
       />
-      <div className={s.actions}>
+      <div className={s.actions} data-print-hide>
         {needsSubmit && !locked && (
           <button
             type="button"
@@ -199,7 +199,10 @@ export function PracticeQuestion({
       {explanationId ? (
         question.format === 'essay' &&
         open && (
-          <SelfGradeButtons
+          <SelfAssessment
+            rubric={question.rubric}
+            kind={question.rubricKind}
+            labels={false}
             onSelfGrade={onSelfGrade}
             selfGrade={response.format === 'essay' ? response.selfGrade : undefined}
           />

@@ -82,10 +82,6 @@ const sheet = (await getFormulaSheet(exam.id))!;
   </div>
 </ExamLayout>
 
-<script>
-  document.querySelectorAll('[data-print]').forEach((b) => b.addEventListener('click', () => window.print()));
-</script>
-
 <style>
   .intro {
     max-width: var(--prose-width);

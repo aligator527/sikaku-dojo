@@ -28,3 +28,7 @@ pnpm-debug.log*
 
 # local agent worktrees
 .claude/worktrees/
+
+# Playwright
+test-results/
+playwright-report/

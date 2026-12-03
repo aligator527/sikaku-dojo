@@ -108,6 +108,7 @@ const kind = question.source.kind === 'past' ? '過去問題' : '練習問題';
           aria-label={t.question.terms}
           data-after-answer={terms.every((x) => x.place === 1) ? '' : undefined}
           data-pagefind-ignore
+          data-print-hide
         >
           <li class={q.termsTitle} aria-hidden="true">
             {t.question.terms}
@@ -135,7 +136,7 @@ const kind = question.source.kind === 'past' ? '過去問題' : '練習問題';
         )}
       </p>
     )}
-    <nav class="pager" aria-label="問題の移動" data-pagefind-ignore>
+    <nav class="pager" aria-label="問題の移動" data-pagefind-ignore data-print-hide>
       {prev ? (
         <a href={routes.question(exam.id, prev.slug)} rel="prev">
           <ArrowLeft size={16} aria-hidden="true" />
