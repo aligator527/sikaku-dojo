@@ -1,7 +1,15 @@
 import { Download, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-import { daysBetween, summarize, summarizeByTopic, toDateKey, weakestTopics } from '../../domain/progress';
+import {
+  daysBetween,
+  MISTAKE_REASONS,
+  reasonCounts,
+  summarize,
+  summarizeByTopic,
+  toDateKey,
+  weakestTopics,
+} from '../../domain/progress';
 import { t } from '../../i18n';
 import { progress as actions } from '../../stores/progress';
 import { isSupported } from '../../lib/offline';
@@ -88,6 +96,16 @@ export default function MeDashboard({ exams: examList }: Props) {
     .filter(([id, r]) => r.last !== 'correct' && questions[id])
     .sort(([, a], [, b]) => b.lastAt.localeCompare(a.lastAt))
     .slice(0, 20);
+
+  const reasons = reasonCounts(
+    progress,
+    Object.keys(progress.reasons).filter((id) => questions[id]),
+  );
+  const reasonTotal = MISTAKE_REASONS.reduce((n, r) => n + reasons[r], 0);
+  const notes = Object.entries(progress.notes)
+    .filter(([id]) => questions[id])
+    .sort(([, a], [, b]) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 30);
 
   const bookmarks = Object.entries(progress.bookmarks)
     .filter(([id]) => questions[id])
@@ -230,6 +248,50 @@ export default function MeDashboard({ exams: examList }: Props) {
                     {questions[id]!.exam} {questions[id]!.label}
                   </a>
                   <span className="meta num">{date(at)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <div className={s.columns}>
+        <section>
+          <h2 className="section-title">{t.notes.trend}</h2>
+          {reasonTotal === 0 ? (
+            <p className="meta">{t.notes.trendNone}</p>
+          ) : (
+            <>
+              <p className="meta">{t.notes.trendLead(reasonTotal)}</p>
+              <ul className={s.reasonBars}>
+                {MISTAKE_REASONS.map((r) => (
+                  <li key={r}>
+                    <span>{t.notes.reasons[r]}</span>
+                    <span className={s.reasonTrack} aria-hidden>
+                      <span style={{ width: `${(reasons[r] / reasonTotal) * 100}%` }} />
+                    </span>
+                    <span className="num">{reasons[r]}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+        <section>
+          <h2 className="section-title">{t.notes.list}</h2>
+          {notes.length === 0 ? (
+            <p className="meta">{t.me.nothing}</p>
+          ) : (
+            <ul className={s.list}>
+              {notes.map(([id, n]) => (
+                <li key={id}>
+                  <a href={questions[id]!.href}>
+                    {questions[id]!.exam} {questions[id]!.label}
+                  </a>
+                  <span className={s.noteExcerpt}>
+                    {n.text.length > 60 ? `${n.text.slice(0, 60)}…` : n.text}
+                  </span>
+                  <span className="meta num">{date(n.updatedAt)}</span>
                 </li>
               ))}
             </ul>

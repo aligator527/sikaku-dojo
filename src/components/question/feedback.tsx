@@ -214,12 +214,12 @@ export function Explanation({
                 dangerouslySetInnerHTML={{ __html: question.modelAnswerHtml }}
               />
             </section>
-            {question.rubric.length > 0 && (
+            {question.rubricHtml.length > 0 && (
               <section>
                 <h3 className={s.explainTitle}>{t.question.rubric}</h3>
                 <ul className={s.rubric}>
-                  {question.rubric.map((r) => (
-                    <li key={r}>{r}</li>
+                  {question.rubricHtml.map((r) => (
+                    <li key={r} dangerouslySetInnerHTML={{ __html: r }} />
                   ))}
                 </ul>
               </section>

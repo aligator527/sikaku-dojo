@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { Grade } from '../../domain/grading';
 import { SOURCE_KIND_LABEL } from '../../domain/labels';
-import { toDateKey, type ProgressState } from '../../domain/progress';
+import { isMastered, toDateKey, type ProgressState } from '../../domain/progress';
+import { focusTopics, readiness, weakQueue } from '../../domain/readiness';
 import type { ExamContext, QuestionMeta as Meta, SourceKind } from '../../domain/question';
 import { createRng, shuffle } from '../../domain/sampling';
 import { t } from '../../i18n';
@@ -47,6 +48,8 @@ function matches(q: Meta, s: Settings, p: ProgressState, today: string): boolean
       return Boolean(rec && rec.last !== 'correct');
     case 'bookmarked':
       return Boolean(p.bookmarks[q.id]);
+    case 'weak':
+      return !isMastered(rec);
   }
 }
 
@@ -90,13 +93,25 @@ export default function DrillApp({ exam, groups }: Props) {
   useEffect(() => prefetchQuestion(session?.[index + 1]?.id), [session, index]);
 
   const questions = data.status === 'ready' ? data.value : [];
-  const pool = questions.filter((q) => matches(q, settings, progress, today));
+  const matching = questions.filter((q) => matches(q, settings, progress, today));
+
+  // 弱点 mode: the weakest topics among those selected (see src/domain/readiness.ts), and their
+  // questions in priority order. Nothing answered yet means there is no weakness to target.
+  const inTopics = questions.filter((q) => q.topics.some((x) => settings.topics.includes(x)));
+  const focus =
+    settings.scope === 'weak' && inTopics.some((q) => progress.attempts[q.id])
+      ? focusTopics(readiness(progress, inTopics, 0.6), progress, inTopics)
+      : [];
+  const pool =
+    settings.scope === 'weak' ? matching.filter((q) => q.topics.some((x) => focus.includes(x))) : matching;
 
   const start = (list: Meta[]) => {
     const ordered =
-      settings.order === 'random'
-        ? shuffle(list, createRng(Date.now()))
-        : [...list].sort((a, b) => a.order - b.order);
+      settings.scope === 'weak'
+        ? weakQueue(progress, list, focus, today)
+        : settings.order === 'random'
+          ? shuffle(list, createRng(Date.now()))
+          : [...list].sort((a, b) => a.order - b.order);
     setSession(settings.count > 0 ? ordered.slice(0, settings.count) : ordered);
     setIndex(0);
     setResults({});
@@ -281,6 +296,13 @@ export default function DrillApp({ exam, groups }: Props) {
             </label>
           ))}
         </div>
+        {settings.scope === 'weak' && (
+          <p className={s.matching}>
+            {focus.length > 0
+              ? t.drill.weakFocus(focus.map((id) => (exam.topics[id] ?? id).split(/[（(]/)[0]).join('、'))
+              : t.drill.weakNone}
+          </p>
+        )}
       </fieldset>
 
       {usedSources.length > 1 && (

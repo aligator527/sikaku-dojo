@@ -73,6 +73,46 @@
   font-weight: 700;
 }
 
+.reasonBars {
+  display: grid;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.reasonBars li {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.reasonBars .num {
+  text-align: right;
+}
+
+.reasonTrack {
+  height: 0.55rem;
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+}
+
+.reasonTrack > span {
+  display: block;
+  height: 100%;
+  background: var(--ai);
+  border-radius: var(--radius);
+}
+
+.noteExcerpt {
+  flex: 1 1 12rem;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

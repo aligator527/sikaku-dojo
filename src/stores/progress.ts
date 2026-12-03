@@ -13,8 +13,11 @@ import {
   recordAttempt,
   reviewCard,
   setExamDate,
+  setNote,
+  setReason,
   toDateKey,
   toggleBookmark,
+  type MistakeReason,
   type MockResult,
   type Outcome,
   type ProgressState,
@@ -53,6 +56,9 @@ export const progress = {
   setExamDate: (examId: string, date: string | undefined) => update((s) => setExamDate(s, examId, date)),
   reviewCard: (termId: string, remembered: boolean) =>
     update((s) => reviewCard(s, termId, remembered, toDateKey(new Date()))),
+  setNote: (questionId: string, text: string) => update((s) => setNote(s, questionId, text, now())),
+  setReason: (questionId: string, reason: MistakeReason | undefined) =>
+    update((s) => setReason(s, questionId, reason, now())),
   importState: (raw: unknown, mode: 'merge' | 'replace') =>
     update((s) => (mode === 'merge' ? mergeProgress(s, parseProgress(raw)) : parseProgress(raw))),
   reset: () => update(() => emptyProgress()),

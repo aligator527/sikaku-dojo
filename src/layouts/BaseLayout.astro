@@ -106,6 +106,9 @@ const ld = (data: Record<string, unknown>) => JSON.stringify(data).replace(/</g,
       <slot />
     </main>
     <SiteFooter />
+    <script>
+      import '../scripts/term-popover';
+    </script>
     {import.meta.env.PROD && <script is:inline define:vars={{ sw: href('sw.js'), scope: href() }}>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () =>

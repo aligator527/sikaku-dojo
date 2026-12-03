@@ -289,6 +289,46 @@ textarea:focus {
   letter-spacing: 0;
 }
 
+/* Glossary terms in explanations (src/scripts/term-popover.ts). */
+.term-link {
+  color: inherit;
+  text-decoration: underline dotted var(--ai);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.25em;
+}
+
+.term-link:hover {
+  color: var(--ai);
+}
+
+.term-card {
+  position: absolute;
+  z-index: 50;
+  display: grid;
+  gap: var(--s-1);
+  padding: var(--s-3);
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.term-card strong {
+  font-family: var(--font-serif);
+}
+
+.term-card p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.term-card a {
+  justify-self: end;
+  font-size: var(--fs-xs);
+}
+
 /* KaTeX: long display formulas scroll instead of breaking the layout. */
 .katex-display {
   overflow-x: auto;

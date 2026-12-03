@@ -64,6 +64,21 @@ explanation HTML — and drives the page's `<details>` explanation by id. Shippi
 once instead of twice roughly halves these pages. Drills and mocks still render whole questions
 from `/data/q/…json` with `PracticeQuestion`.
 
+## Readiness, weak-topic drill, notes
+
+- `src/domain/readiness.ts` estimates 合格可能性: each answered question counts by its latest result
+  (定着 1, 正解 0.8, 部分正解 0.4, 不正解 0), topics are pulled towards a pessimistic prior and weighted
+  by their share of the question bank, and the result is compared with the strictest pass rate of the
+  exam's mocks. `focusTopics` picks the topics with the most to gain; `weakQueue` orders their
+  unmastered questions (due reviews, misses, partial, unanswered, right once). The exam page panel
+  shows both; the drill's 弱点 scope (`?scope=weak&start=1`) runs the queue.
+- Notes and 間違えた理由 live in the same progress state (`notes`, `reasons`), so export, import
+  and merge carry them; 学習記録 shows the reason breakdown and the noted questions.
+- Explanations link their glossary terms at build time (`src/lib/markdown/link-terms.ts`, first mention
+  of each term listed under the question). The term's name and summary ride in `data-*` attributes,
+  and `src/scripts/term-popover.ts` (loaded by `BaseLayout`) shows them as a card on hover, focus or
+  first tap — the same in static pages, drills, mocks and offline.
+
 ## Table questions
 
 `format: table` (簿記 精算表, 財務諸表, 勘定記入 …) is converted at build time into `AnswerTable`s of

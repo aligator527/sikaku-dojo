@@ -84,7 +84,7 @@ describe('grade', () => {
   });
 
   it('leaves essays ungraded until self-assessed', () => {
-    const q: Question = { ...base, id: 'e', format: 'essay', modelAnswerHtml: '', rubric: [] };
+    const q: Question = { ...base, id: 'e', format: 'essay', modelAnswerHtml: '', rubricHtml: [] };
     expect(grade(q, { format: 'essay', text: '...' })).toEqual({ correct: null, score: 0 });
     expect(grade(q, { format: 'essay', text: '...', selfGrade: 'partial' })).toEqual({
       correct: false,

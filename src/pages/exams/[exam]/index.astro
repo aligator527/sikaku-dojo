@@ -37,6 +37,8 @@ const [questions, terms, mocks, guide, resources, formulas, paths] = await Promi
   getFormulaSheet(exam.id),
   pathwaysOf(exam.id),
 ]);
+// 合格ライン for the readiness estimate: the strictest pass rate among the exam's mocks.
+const passRate = mocks.length ? Math.max(...mocks.map((m) => m.passingRate)) : 0.6;
 const connections = [
   ...paths.previous.map((p) => ({ label: t.roadmap.previous, exam: p.from, note: p.note })),
   ...paths.next.map((p) => ({ label: t.roadmap.nextFrom, exam: p.to, note: p.note })),
@@ -167,7 +169,14 @@ const menu = [
     </div>
 
     <aside class="side">
-      <ExamProgressPanel client:load examId={exam.id} questionIds={questions.map((q) => q.id)} />
+      <ExamProgressPanel
+        client:load
+        examId={exam.id}
+        questions={questions.map((q) => ({ id: q.id, topics: q.topics }))}
+        passRate={passRate}
+        topicNames={Object.fromEntries(exam.topics.map((x) => [x.id, x.name]))}
+        drillHref={routes.drill(exam.id)}
+      />
 
       <section>
         <h2 class="side-title">{t.offline.title}</h2>

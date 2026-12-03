@@ -1,7 +1,10 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
 
 import type { AnswerTable, Question, TableCell, TableHeadCell } from '../../domain/question';
+import { linkTerms } from '../markdown/link-terms';
 import { renderInline, renderMarkdown } from '../markdown/render';
+import { routes } from '../paths';
+import { getMentionIndex } from './mentions';
 
 type QuestionEntry = CollectionEntry<'questions'>;
 
@@ -20,6 +23,14 @@ function compareEntries(a: QuestionEntry, b: QuestionEntry): number {
 
 export const slugOf = (id: string) => id.slice(id.indexOf('/') + 1);
 
+/** The explanation with its glossary terms linked (definition cards, see link-terms.ts). */
+async function explanationWithTerms(entry: QuestionEntry): Promise<string> {
+  const html = entry.rendered?.html ?? (await renderMarkdown(entry.body ?? ''));
+  const index = await getMentionIndex();
+  const wanted = (index.byQuestion.get(entry.id) ?? []).map((x) => x.term);
+  return linkTerms(html, wanted, index.allByQuestion.get(entry.id) ?? [], routes.term);
+}
+
 async function toQuestion(entry: QuestionEntry, order: number): Promise<Question> {
   const d = entry.data;
   const base = {
@@ -34,7 +45,7 @@ async function toQuestion(entry: QuestionEntry, order: number): Promise<Question
     source: d.source,
     passageHtml: d.passage ? await renderMarkdown(d.passage) : undefined,
     stemHtml: await renderMarkdown(d.stem),
-    explanationHtml: entry.rendered?.html ?? (await renderMarkdown(entry.body ?? '')),
+    explanationHtml: await explanationWithTerms(entry),
   };
 
   switch (d.format) {
@@ -62,7 +73,7 @@ async function toQuestion(entry: QuestionEntry, order: number): Promise<Question
         ...base,
         format: 'essay',
         modelAnswerHtml: await renderMarkdown(d.modelAnswer),
-        rubric: d.rubric,
+        rubricHtml: await Promise.all(d.rubric.map(renderInline)),
         charLimit: d.charLimit,
       };
   }

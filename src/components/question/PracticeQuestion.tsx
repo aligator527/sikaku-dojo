@@ -6,10 +6,12 @@ import type { Outcome } from '../../domain/progress';
 import type { ExamContext, Question, Response, SelfGrade } from '../../domain/question';
 import { t } from '../../i18n';
 import { progress } from '../../stores/progress';
+import { useProgress } from '../hooks/useProgress';
 import { digitKeys, useShortcuts } from '../hooks/useShortcuts';
 import { Explanation, QuestionBody, SelfGradeButtons, Verdict } from './feedback';
 import { AnswerInput, emptyResponse, pressChoice } from './inputs';
 import { KeyHints } from './KeyHints';
+import { MistakeReasons, NoteButton, NoteEditor } from './QuestionNotes';
 import s from './Question.module.css';
 
 export function outcomeOf(grade: Grade): Outcome | null {
@@ -87,6 +89,11 @@ export function PracticeQuestion({
   const [response, setResponse] = useState<Response>(() => emptyResponse(question));
   const [result, setResult] = useState<Grade | null>(null);
   const [open, setOpen] = useExplanationOpen(explanationId);
+  const { progress: state } = useProgress();
+  const hasNote = Boolean(state.notes[question.id]);
+  // The note is shown when there is one, until the learner closes it.
+  const [noteOpen, setNoteOpen] = useState<boolean | null>(null);
+  const showNote = noteOpen ?? hasNote;
   // The verdict repeats the answer key, except for tables (marked box by box in place).
   const hideAnswerKey = result !== null && result.correct === false && question.format !== 'table';
 
@@ -182,10 +189,13 @@ export function PracticeQuestion({
           </button>
         )}
         <span className={s.spacer} />
+        {record && <NoteButton open={showNote} has={hasNote} onToggle={() => setNoteOpen(!showNote)} />}
         {actions}
       </div>
+      {record && showNote && <NoteEditor questionId={question.id} />}
       {keyboard && <KeyHints choices={choiceCount} next={Boolean(onNext)} />}
       {result && <Verdict question={question} grade={result} choiceStyle={exam.choiceStyle} />}
+      {record && result?.correct === false && <MistakeReasons questionId={question.id} />}
       {explanationId ? (
         question.format === 'essay' &&
         open && (

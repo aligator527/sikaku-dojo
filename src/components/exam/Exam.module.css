@@ -208,6 +208,106 @@
   margin-left: 2px;
 }
 
+.readiness {
+  display: grid;
+  gap: var(--s-2);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+
+.readinessHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.readinessStatus {
+  padding: 0 var(--s-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+
+.status_safe {
+  color: var(--shu);
+}
+
+.status_borderline {
+  color: var(--warn);
+}
+
+.status_risk {
+  color: var(--ng);
+}
+
+.status_insufficient {
+  color: var(--ink-3);
+}
+
+/* Estimated score with a tick at the 合格ライン. */
+.gauge {
+  position: relative;
+  height: 0.6rem;
+  background: var(--surface-sunken);
+  border-radius: var(--radius);
+}
+
+.gaugeFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--ai);
+  border-radius: var(--radius);
+}
+
+.gaugePass {
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  width: 2px;
+  background: var(--shu);
+}
+
+.gaugeLegend {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.readinessNote {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+}
+
+.focusTitle {
+  margin-top: var(--s-1);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.focusList {
+  display: grid;
+  gap: 2px;
+  padding-left: 1.2em;
+  font-size: var(--fs-sm);
+}
+
+.focusList li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.focusName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .goal {
   display: flex;
   flex-wrap: wrap;

@@ -77,7 +77,8 @@ export type TableQuestion = QuestionBase & { format: 'table'; accounts?: string[
 export type EssayQuestion = QuestionBase & {
   format: 'essay';
   modelAnswerHtml: string;
-  rubric: string[];
+  /** 採点のポイント, each rendered from Markdown (they may contain math). */
+  rubricHtml: string[];
   charLimit?: number;
 };
 
@@ -120,7 +121,7 @@ export const toMeta = (q: Question): QuestionMeta => ({
  */
 export function answerOnly(q: Question): Question {
   const slim = { ...q, stemHtml: '', passageHtml: undefined, explanationHtml: '' };
-  return slim.format === 'essay' ? { ...slim, modelAnswerHtml: '', rubric: [] } : slim;
+  return slim.format === 'essay' ? { ...slim, modelAnswerHtml: '', rubricHtml: [] } : slim;
 }
 
 /** What the learner submitted. Mirrors Question['format']. */

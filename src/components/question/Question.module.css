@@ -398,6 +398,62 @@
   color: var(--ink-2);
 }
 
+/* ---------------- notes & mistake reasons ---------------- */
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.reasonsTitle {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-3);
+}
+
+.reason {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--rule-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.reason:hover {
+  border-color: var(--ai);
+}
+
+.reasonOn {
+  border-color: var(--ai);
+  background: var(--ai-tint);
+  color: var(--ai);
+  font-weight: 700;
+}
+
+.note textarea {
+  width: 100%;
+  min-height: 5rem;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+  resize: vertical;
+}
+
+.noteStatus {
+  font-size: var(--fs-xs);
+  color: var(--ink-3);
+  text-align: right;
+}
+
 /* ---------------- actions & verdict ---------------- */
 
 .actions {

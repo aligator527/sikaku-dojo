@@ -177,3 +177,35 @@ describe('activity and streaks', () => {
     });
   });
 });
+
+describe('notes and mistake reasons', () => {
+  it('saves, trims and removes notes', async () => {
+    const { setNote } = await import('../progress');
+    let s = setNote(emptyProgress(), 'q1', '分散の公式を確認', T1);
+    expect(s.notes.q1).toEqual({ text: '分散の公式を確認', updatedAt: T1 });
+    s = setNote(s, 'q1', '   ', T2);
+    expect(s.notes.q1).toBeUndefined();
+  });
+
+  it('counts reasons and keeps the latest on merge', async () => {
+    const { setReason, reasonCounts } = await import('../progress');
+    let a = setReason(emptyProgress(), 'q1', 'calculation', T1);
+    a = setReason(a, 'q2', 'calculation', T1);
+    a = setReason(a, 'q3', 'misread', T1);
+    expect(reasonCounts(a)).toMatchObject({ calculation: 2, misread: 1, knowledge: 0 });
+    expect(reasonCounts(a, ['q1', 'q3'])).toMatchObject({ calculation: 1, misread: 1 });
+
+    const b = setReason(emptyProgress(), 'q1', 'knowledge', T2);
+    expect(mergeProgress(a, b).reasons.q1!.reason).toBe('knowledge');
+    expect(mergeProgress(b, a).reasons.q1!.reason).toBe('knowledge');
+  });
+
+  it('drops malformed notes and reasons on import', () => {
+    const s = parseProgress({
+      notes: { q1: { text: 'ok', updatedAt: T1 }, q2: { text: 1 } },
+      reasons: { q1: { reason: 'careless', at: T1 }, q2: { reason: 'nope', at: T1 } },
+    });
+    expect(Object.keys(s.notes)).toEqual(['q1']);
+    expect(Object.keys(s.reasons)).toEqual(['q1']);
+  });
+});

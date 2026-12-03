@@ -53,6 +53,20 @@ export interface MockResult {
   outcomes: Record<string, Outcome | 'unanswered'>;
 }
 
+/** Why a question was missed, chosen by the learner after a wrong answer. */
+export const MISTAKE_REASONS = ['knowledge', 'method', 'calculation', 'misread', 'careless'] as const;
+export type MistakeReason = (typeof MISTAKE_REASONS)[number];
+
+export interface NoteRecord {
+  text: string;
+  updatedAt: string;
+}
+
+export interface ReasonRecord {
+  reason: MistakeReason;
+  at: string;
+}
+
 /** Leitner box for a glossary flashcard. */
 export interface CardRecord {
   box: number;
@@ -68,6 +82,10 @@ export interface ProgressState {
   goals: Record<string, { examDate?: string }>;
   cards: Record<string, CardRecord>;
   activity: Record<string, DayActivity>;
+  /** The learner's own note on a question. */
+  notes: Record<string, NoteRecord>;
+  /** The reason given for the latest miss of a question. */
+  reasons: Record<string, ReasonRecord>;
 }
 
 export const emptyProgress = (): ProgressState => ({
@@ -78,6 +96,8 @@ export const emptyProgress = (): ProgressState => ({
   goals: {},
   cards: {},
   activity: {},
+  notes: {},
+  reasons: {},
 });
 
 /* ----------------------------- updates ----------------------------- */
@@ -187,7 +207,43 @@ export function reviewCard(
   };
 }
 
+/** Saves (or, when empty, removes) the learner's note on a question. */
+export function setNote(state: ProgressState, questionId: string, text: string, at: string): ProgressState {
+  const notes = { ...state.notes };
+  const trimmed = text.trim();
+  if (trimmed) notes[questionId] = { text: text.slice(0, 2000), updatedAt: at };
+  else delete notes[questionId];
+  return { ...state, notes };
+}
+
+/** Records why a question was missed (undefined clears it). */
+export function setReason(
+  state: ProgressState,
+  questionId: string,
+  reason: MistakeReason | undefined,
+  at: string,
+): ProgressState {
+  const reasons = { ...state.reasons };
+  if (reason) reasons[questionId] = { reason, at };
+  else delete reasons[questionId];
+  return { ...state, reasons };
+}
+
 /* ----------------------------- queries ----------------------------- */
+
+/** How often each reason was given, over the given questions (all when omitted). */
+export function reasonCounts(
+  state: ProgressState,
+  questionIds?: readonly string[],
+): Record<MistakeReason, number> {
+  const counts = Object.fromEntries(MISTAKE_REASONS.map((r) => [r, 0])) as Record<MistakeReason, number>;
+  const ids = questionIds ?? Object.keys(state.reasons);
+  for (const id of ids) {
+    const r = state.reasons[id];
+    if (r) counts[r.reason] += 1;
+  }
+  return counts;
+}
 
 export function isMastered(record: AttemptRecord | undefined): boolean {
   return (record?.streak ?? 0) >= 2;
@@ -337,6 +393,10 @@ const isMock = (v: unknown): v is MockResult =>
 const isGoal = (v: unknown): v is { examDate?: string } => isRecord(v);
 const isDay = (v: unknown): v is DayActivity =>
   isRecord(v) && typeof v.answered === 'number' && typeof v.correct === 'number';
+const isNote = (v: unknown): v is NoteRecord =>
+  isRecord(v) && typeof v.text === 'string' && typeof v.updatedAt === 'string';
+const isReason = (v: unknown): v is ReasonRecord =>
+  isRecord(v) && MISTAKE_REASONS.includes(v.reason as MistakeReason) && typeof v.at === 'string';
 const isReview = (v: unknown): v is ReviewState =>
   isRecord(v) && typeof v.stage === 'number' && typeof v.due === 'string';
 
@@ -368,11 +428,26 @@ export function parseProgress(raw: unknown): ProgressState {
         { answered: a.answered, correct: a.correct, cards: typeof a.cards === 'number' ? a.cards : 0 },
       ]),
     ),
+    notes: pickRecords(raw.notes, isNote),
+    reasons: pickRecords(raw.reasons, isReason),
   };
 }
 
-const later = <T extends { lastAt?: string; reviewedAt?: string }>(a: T | undefined, b: T): T =>
-  !a || (b.lastAt ?? b.reviewedAt ?? '') > (a.lastAt ?? a.reviewedAt ?? '') ? b : a;
+const stamp = (r: { lastAt?: string; reviewedAt?: string; updatedAt?: string; at?: string }) =>
+  r.lastAt ?? r.reviewedAt ?? r.updatedAt ?? r.at ?? '';
+const later = <T extends { lastAt?: string; reviewedAt?: string; updatedAt?: string; at?: string }>(
+  a: T | undefined,
+  b: T,
+): T => (!a || stamp(b) > stamp(a) ? b : a);
+
+function mergeLatest<T extends { updatedAt?: string; at?: string }>(
+  base: Record<string, T>,
+  incoming: Record<string, T>,
+): Record<string, T> {
+  const out = { ...base };
+  for (const [id, r] of Object.entries(incoming)) out[id] = later(out[id], r);
+  return out;
+}
 
 /** Merges another device's export into the current state; the more recent record wins. */
 export function mergeProgress(base: ProgressState, incoming: ProgressState): ProgressState {
@@ -403,6 +478,8 @@ export function mergeProgress(base: ProgressState, incoming: ProgressState): Pro
     goals: { ...base.goals, ...incoming.goals },
     cards,
     activity,
+    notes: mergeLatest(base.notes, incoming.notes),
+    reasons: mergeLatest(base.reasons, incoming.reasons),
   };
 }
 

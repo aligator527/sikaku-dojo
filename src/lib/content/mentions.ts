@@ -16,6 +16,11 @@ interface MentionIndex {
   byQuestion: Map<string, QuestionTerm[]>;
   /** term id → questions that mention it, those mentioning it in the question text first. */
   byTerm: Map<string, { id: string; place: MentionPlace }[]>;
+  /**
+   * question id → every glossary term found in it, whatever its exams: the names that must
+   * win over shorter ones when terms are linked inside the explanation.
+   */
+  allByQuestion: Map<string, Term[]>;
 }
 
 function questionText(entry: CollectionEntry<'questions'>): string {
@@ -50,14 +55,15 @@ export function getMentionIndex(): Promise<MentionIndex> {
     // One matcher over the whole glossary, so a longer name from another field still wins
     // (感度分析 hides the 感度 inside it); only the exam's own terms are reported.
     const matcher = compileNeedles(terms.map((t) => ({ id: t.id, names: [t.term, ...t.aliases] })));
+    const allByQuestion = new Map<string, Term[]>();
     const found = entries.map((entry) => {
       const exam = entry.data.exam.id;
-      return {
-        entry,
-        mentions: matcher.find([questionText(entry), entry.body], (id) =>
-          termById.get(id)!.exams.includes(exam),
-        ),
-      };
+      const all = matcher.find([questionText(entry), entry.body]);
+      allByQuestion.set(
+        entry.id,
+        all.map((m) => termById.get(m.id)!),
+      );
+      return { entry, mentions: all.filter((m) => termById.get(m.id)!.exams.includes(exam)) };
     });
 
     const examSize = new Map<string, number>();
@@ -88,7 +94,7 @@ export function getMentionIndex(): Promise<MentionIndex> {
     const byTerm = new Map(
       [...byTermPlaced].map(([id, list]) => [id, list.sort((a, b) => a.place - b.place)]),
     );
-    return { byQuestion, byTerm };
+    return { byQuestion, byTerm, allByQuestion };
   });
   return cache;
 }
