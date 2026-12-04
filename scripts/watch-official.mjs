@@ -17,7 +17,15 @@ const opt = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : unde
 const statePath = opt('--state') ?? '.monitor/official.json';
 const out = opt('--out');
 
-/** The page's readable text, without markup, scripts and whitespace noise. */
+/** Bump when textOf changes: entries of an older version are recorded again, not compared. */
+const VERSION = 2;
+
+// Counters that change on every visit (e.g. 'ダウンロード 42797' on JDLA's download pages).
+// A number followed by 年, 月, 日, 版, '.' or '/' is a date or version and is kept.
+const COUNTER =
+  /(ダウンロード(?:数|回数)?|閲覧数|アクセス数|表示回数|views?|PV)\s*[:：]?\s*[\d,]+(?![\d年月日版./-])\s*(?:回|件)?/gi;
+
+/** The page's readable text, without markup, scripts, counters and whitespace noise. */
 const textOf = (html) =>
   html
     .replace(/<(script|style|noscript|svg)[\s\S]*?<\/\1>/gi, ' ')
@@ -25,6 +33,7 @@ const textOf = (html) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[a-z#0-9]+;/gi, ' ')
     .replace(/\s+/g, ' ')
+    .replace(COUNTER, '$1')
     .trim();
 
 async function fingerprint(link) {
@@ -53,8 +62,8 @@ const gone = [];
 for (const r of results) {
   const before = previous[r.url];
   if (r.hash) {
-    if (before?.hash && before.hash !== r.hash) changed.push(r);
-    next[r.url] = { hash: r.hash, label: r.label, checked: new Date().toISOString() };
+    if (before?.hash && before.v === VERSION && before.hash !== r.hash) changed.push(r);
+    next[r.url] = { hash: r.hash, v: VERSION, label: r.label, checked: new Date().toISOString() };
   } else if (before?.hash && [404, 410].includes(r.status)) gone.push(r);
   // A temporary error keeps the old fingerprint, so a flaky site does not report a change.
 }
