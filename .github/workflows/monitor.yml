@@ -26,6 +26,18 @@ jobs:
         id: check
         continue-on-error: true
         run: node scripts/check-links.mjs --out links.md
+      - name: Show the report on the run page
+        if: always()
+        run: cat links.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Close the open issue when every link is fine again
+        if: steps.check.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          num=$(gh issue list --state open --label link-check --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue close "$num" --comment "$(printf '%s\n\n%s' '再確認したところ、リンク切れはありませんでした（自動）。' "$(cat links.md)")"
+          fi
       - name: Report broken links in an issue
         if: steps.check.outcome == 'failure'
         env:
